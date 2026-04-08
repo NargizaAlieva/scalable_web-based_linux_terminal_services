@@ -80,70 +80,98 @@ Install the following tools:
 
 ### Install Docker (amd64) (Only if you don't have Docker engine in your VM)
 
+```bash
 sudo apt update
 sudo apt install -y ca-certificates curl gnupg
+```
 
+```bash
 sudo install -m 0755 -d /etc/apt/keyrings
+```
 
+```bash
 curl -fsSL https://download.docker.com/linux/debian/gpg | \
 sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+```
 
+```bash
 sudo chmod a+r /etc/apt/keyrings/docker.gpg
+```
 
+```bash
 echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian trixie stable" | \
 sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
 
+```bash
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
 
+```bash
 sudo systemctl start docker
 sudo systemctl enable docker
+```
 
 Test:
 
+```bash
 docker run hello-world
+```
 
 ---
 
 ### Install kubectl
 
+```bash
 curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
 chmod +x kubectl
 sudo mv kubectl /usr/local/bin/
+``` 
 
 ---
 
 ### Install kind
 
+```bash
 curl -Lo ./kind https://kind.sigs.k8s.io/dl/latest/kind-linux-amd64
 chmod +x ./kind
 sudo mv ./kind /usr/local/bin/kind
+```
 
 ---
 
 ### Create Kubernetes Cluster
 
+```bash
 kind create cluster --config k8s/kind-cluster.yaml
+```
 
 ---
 
 ### Verify Cluster
 
+```bash
 kubectl get nodes
 kubectl get pods -A
+```
 
 ---
 
 ### Create Namespaces
 
+```bash
 kubectl create namespace ingress
 kubectl create namespace backend
 kubectl create namespace auth
 kubectl create namespace db
+```
 
 Verify:
 
+```bash
 kubectl get namespaces
+```
 
 ---
 
@@ -178,13 +206,17 @@ project: group7
 
 ### Node Check
 
+```bash
 kubectl get nodes
+```
 
 ### Pod Scheduling Test
 
+```bash
 kubectl run test-nginx --image=nginx --restart=Never -n backend
 kubectl get pods -n backend
 kubectl delete pod test-nginx -n backend
+```
 
 ---
 
