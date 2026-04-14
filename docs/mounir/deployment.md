@@ -118,3 +118,4 @@ kubectl apply -f service.yaml
 
 ---
 
+# Week 3

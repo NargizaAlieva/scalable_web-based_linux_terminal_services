@@ -164,4 +164,5 @@ Examples are available in:
 
 ---
 
+# Week 3
 
