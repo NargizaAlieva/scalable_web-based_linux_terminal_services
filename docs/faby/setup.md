@@ -18,8 +18,13 @@ Ingress is a Kubernetes resource that manages external access to services inside
 ## What is NGINX Ingress?
 NGINX Ingress is an Ingress Controller based on NGINX. It receives external traffic and routes requests to the correct internal service.
 
+
 ## What is TLS?
 TLS stands for Transport Layer Security. It secures communication between client and server and is the basis of HTTPS.
 
 ## Why is TLS important?
 TLS protects credentials and session data during transmission.
+
+## Architecture Overview
+
+User → NGINX Ingress → Backend Services (Guacamole, Auth, etc.)

@@ -23,3 +23,7 @@ This allows testing a basic web entry point.
 
 ## Week 1 Goal
 For Week 1, the objective is to understand the deployment role of NGINX Ingress and the purpose of load balancing in the final architecture.
+
+## TLS (HTTPS)
+
+In later stages, TLS will be configured to secure access using HTTPS.
