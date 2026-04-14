@@ -90,6 +90,20 @@ docs/(your name)
   testing.md
 ```
 
+## Kubernetes Structure
+
+The k8s/ directory is organized by system layers:
+
+- ingress/ -> handles external traffic (nginx ingress)
+- backend/ -> contains desktop and Guacamole services
+- auth/ -> authentication services (Keycloak / Authentik)
+- db/ -> database services (PostgreSQL)
+
+Each folder maps directly to a Kubernetes namespace.
+
+For a detailed explanation, see:
+docs/mounir/structure.md
+
 ---
 
 ## Responsibilities
