@@ -71,3 +71,8 @@ kubectl rollout status deployment ingress-nginx-controller -n ingress-nginx
 ## Final Result
 The ingress controller pod was running on:
 group7-cluster-control-plane
+
+
+## Week 2 Summary
+
+During Week 2, the NGINX Ingress Controller was verified and tested. A scheduling issue was identified because the controller pod was running on a worker node instead of the control-plane node exposing ports 80 and 443. After correcting the placement, basic access worked successfully via the existing ingress resource `hello-ingress`.
