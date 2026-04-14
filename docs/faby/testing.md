@@ -21,6 +21,10 @@ http://localhost:8080
 
 If the NGINX welcome page appears, the service is reachable.
 
+## Note
+This is only a basic local Docker test and is separate from the Kubernetes ingress deployment used in later weeks.
+
+
 ## Future Tests
 In later weeks, the following tests will be required:
 - routing to the correct backend service
