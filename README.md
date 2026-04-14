@@ -102,7 +102,7 @@ The k8s/ directory is organized by system layers:
 Each folder maps directly to a Kubernetes namespace.
 
 For a detailed explanation, see:
-docs/mounir/structure.md
+👉 [Detailed Kubernetes Structure](docs/mounir/structure.md)
 
 ---
 
