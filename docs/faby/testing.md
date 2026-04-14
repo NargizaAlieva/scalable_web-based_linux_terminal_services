@@ -35,3 +35,37 @@ In later weeks, the following tests will be required:
 
 ## Expected Result
 The role of the ingress layer is documented and the future testing strategy is identified.
+
+
+
+
+
+# Week 2 – Basic Access Test
+
+## Existing Ingress
+The cluster already contained an ingress resource:
+
+- Name: hello-ingress
+- Namespace: ingress
+- Host: hello.local
+- Backend service: hello-service
+
+Verification commands:
+kubectl get ingress -A
+kubectl describe ingress hello-ingress -n ingress
+kubectl get svc -n ingress
+kubectl get pods -n ingress
+
+## Basic Access Test
+The basic access test was executed with:
+
+curl -H "Host: hello.local" http://localhost
+
+## Result
+The request returned the Hello World page from the backend application.
+
+This confirms that:
+- the ingress controller is reachable
+- host-based routing works
+- traffic is forwarded to the backend service
+- the Week 2 objective is achieved
