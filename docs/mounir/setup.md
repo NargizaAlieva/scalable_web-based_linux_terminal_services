@@ -100,3 +100,68 @@ kubectl get namespaces
 ```
 
 ---
+
+# Week 2 - Cluster Configuration & Templates
+
+## Repository Structure
+
+The Kubernetes resources are organized as follows:
+```
+k8s/
+    base/
+        templates/
+        examples/
+    ingress/
+    backend/
+    auth/
+    db/
+```
+
+---
+
+## Naming Conventions
+
+All resources must follow these naming rules:
+
+- Deployment: <app>-deployment
+- Service: <app>-service
+- ConfigMap: <app>-config
+- Secret: <app>-secret
+
+---
+
+## Labels
+
+All Kubernetes resources must include the following labels:
+
+```yaml
+app: <app-name>
+tier: <frontend|backend|db|auth|ingress>
+project: group7
+```
+
+---
+
+## Base Templates
+
+Reusable templates are provided in:
+
+- k8s/base/templates/deployment.yaml
+- k8s/base/templates/service.yaml
+
+**These templates must be used by all team members for consistency !!!**
+
+---
+
+## Configuration Management
+
+- ConfigMaps are used for non-sensitive configuration
+- Secrets are used for credentials(e.g. passwords)
+
+Examples are available in:
+
+- k8s/base/examples/...
+
+---
+
+

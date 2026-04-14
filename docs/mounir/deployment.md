@@ -67,3 +67,54 @@ project: group7
 - Use ConfigMaps and Secrets for configuration
 
 ---
+
+# Week 2 - Deployment Standards
+
+## Using the Templates
+
+All services must be deployed using the provided templates.
+
+Steps:
+
+1. Copy the base template:
+```bash
+cp k8s/base/templates/deployment.yaml <your-service>/deployment.yaml
+cp k8s/base/templates/service.yaml <your-service>/service.yaml
+```
+
+2. Replace placeholders:
+
+- APP_Name
+- NAMESPACE
+- IMAGE_NAME
+- PORT
+- TIER
+
+---
+
+## Applying Resources
+```bash
+kubectl apply -f deployment.yaml
+kubectl apply -f service.yaml
+```
+
+---
+
+## Namespace Usage
+
+- ingress -> ingress controller
+- backend -> Guacamole and desktop containers
+- auth -> authentication services
+- db -> database services
+
+---
+
+## Best Practices
+
+- Always use labels consistently
+- Do not hardcode credentials
+- Use ConfigMaps and Secrets
+- Define resource limits for all containers
+
+---
+

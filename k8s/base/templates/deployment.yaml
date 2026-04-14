@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: APP_NAME-deployment
+  namespace: NAMESPACE
+  labels:
+    app: APP_NAME
+    tier: TIER
+    project: group7
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: APP_NAME
+  template:
+    metadata:
+      labels:
+        app: APP_NAME
+        tier: TIER
+        project: group7
+    spec:
+      containers:
+        - name: APP_NAME
+          image: IMAGE_NAME:TAG
+          ports:
+            - containerPort: CONTAINER_PORT
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
