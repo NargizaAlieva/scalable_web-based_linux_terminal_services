@@ -1,13 +1,6 @@
 # Installation – Week 1
 
 ## NGINX
-NGINX is a web server and reverse proxy.
-
-## Ingress
-Ingress is used to manage access to services.
-# Installation – Week 1
-
-## NGINX
 NGINX is a web server, reverse proxy, and load balancer.
 
 ## Ingress
