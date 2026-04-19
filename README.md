@@ -70,6 +70,9 @@ kubectl create namespace ingress
 kubectl create namespace backend
 kubectl create namespace auth
 kubectl create namespace db
+
+# deploy PostgreSQL
+kubectl apply -f k8s/db/postgres/
 ```
 
 ---
