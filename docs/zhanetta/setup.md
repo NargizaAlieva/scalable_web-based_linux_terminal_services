@@ -1,4 +1,4 @@
-# Setup Documentation (Week 1)
+# Setup Documentation
 
 ## Overview
 
@@ -19,5 +19,26 @@ XFCE is a lightweight Linux desktop environment.
 It is suitable for container-based desktops because it requires fewer resources than heavier desktop environments.
 
 ### xrdp
-xrdp provides Remote Desktop Protocol (RDP) access to the Linux desktop.
-It allows Guacamole to connect to the desktop backend using the RDP protocol.
+xrdp is a service that enables Remote Desktop Protocol (RDP) access to Linux systems.
+Within this project, xrdp is responsible for providing remote graphical access to the desktop environment running inside the container.
+It acts as a communication bridge between the desktop backend and the Guacamole access layer.
+
+---
+
+## Planned Integration
+
+The desktop backend is designed to operate as part of the backend layer within the overall system architecture.
+
+It will be deployed in the `backend` namespace and will communicate internally with the Guacamole service.
+
+The expected high-level interaction flow is:
+
+Browser → Ingress → Guacamole → desktop container (via RDP)
+
+The desktop container exposes the RDP service on port 3389, which will be used by Guacamole to establish remote desktop sessions.
+
+This design ensures a clear separation of concerns:
+- the desktop container provides the runtime environment
+- Guacamole handles user access and session management
+
+Such separation improves modularity, scalability, and maintainability of the system.
