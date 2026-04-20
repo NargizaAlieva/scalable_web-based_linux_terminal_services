@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: desktop-service
+  namespace: backend
+  labels:
+    app: desktop
+    tier: backend
+    project: group7
+spec:
+  selector:
+    app: desktop
+  ports:
+    - protocol: TCP
+      port: 3389
+      targetPort: 3389
+  type: ClusterIP
