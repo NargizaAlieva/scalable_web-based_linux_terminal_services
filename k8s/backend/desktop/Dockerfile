@@ -8,7 +8,9 @@ RUN apt update && apt install -y \
     sudo \
     && apt clean
 
-RUN useradd -m desktopuser && echo "desktopuser:desktoppass" | chpasswd
+RUN useradd -m -s /bin/bash desktopuser && \
+    echo "desktopuser:desktoppass" | chpasswd && \
+    adduser desktopuser sudo
 
 RUN echo "startxfce4" > /home/desktopuser/.xsession && \
     chown desktopuser:desktopuser /home/desktopuser/.xsession
