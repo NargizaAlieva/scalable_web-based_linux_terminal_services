@@ -37,10 +37,28 @@ Browser → Ingress → Guacamole → desktop container (via RDP)
 
 The desktop container exposes the RDP service on port 3389, which will be used by Guacamole to establish remote desktop sessions.
 
-This design ensures a clear separation of concerns:
-- the desktop container provides the runtime environment
-- Guacamole handles user access and session management
+This design ensures a clear separation of concerns, where the desktop container provides the runtime environment, while Guacamole handles user access and session management.
 
 Such separation improves modularity, scalability, and maintainability of the system.
 
 The desktop backend is designed as a reusable containerized runtime environment that supports multiple desktop instances and future scalability within the system.
+
+---
+
+## Role of Desktop Backend in the System
+
+The desktop backend serves as the runtime environment layer of the system.
+
+It is responsible for providing isolated Linux desktop instances for users, which can be accessed remotely via the Guacamole service.
+
+Each container represents a separate desktop environment, allowing the system to support multiple users and scale horizontally.
+
+---
+
+## Summary
+
+The desktop backend layer has been conceptually designed and prepared for further implementation and integration within the Kubernetes environment.
+
+The core technologies (Debian, XFCE, and xrdp) were selected and their roles were defined.
+
+The interaction with the Guacamole layer and the overall system architecture was established, providing a solid foundation for further development and deployment.

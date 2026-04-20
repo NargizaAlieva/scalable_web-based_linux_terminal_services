@@ -2,7 +2,9 @@
 
 ## Overview
 
-This document contains the initial local validation steps for the desktop backend container.
+This document contains the validation steps for the desktop backend container and its deployment within the Kubernetes cluster.
+
+The goal is to verify that the Docker image builds successfully and that the desktop backend runs correctly inside the cluster.
 
 ---
 
@@ -11,3 +13,64 @@ This document contains the initial local validation steps for the desktop backen
 Command:
 ```bash
 docker build -t desktop:latest k8s/backend/desktop/
+```
+
+Result:
+
+* Docker image built successfully
+* Debian 13 base system included
+* XFCE and xrdp installed correctly
+
+---
+
+## Deployment Test
+
+Command:
+```bash
+kubectl apply -f k8s/backend/desktop/deployment.yaml
+kubectl get pods -n backend
+``` 
+
+Result:
+
+* desktop pod created successfully
+* pod status: Running
+* no restart loops observed
+
+---
+
+## Service Test
+
+Command:
+```bash
+kubectl apply -f k8s/backend/desktop/service.yaml
+kubectl get services -n backend
+```
+
+Result:
+
+* desktop-service created successfully
+* type: ClusterIP
+* port 3389 exposed for internal access
+
+---
+
+## Verification Results
+
+The testing confirms that:
+
+* the Docker image builds correctly
+* the desktop backend container runs inside Kubernetes
+* the pod is stable and does not restart
+* the service is accessible within the cluster
+* Kubernetes networking and DNS are functioning correctly
+
+---
+
+## Summary (Week 1-2)
+
+The desktop backend image has been successfully built, and the desktop service has been deployed within the Kubernetes cluster.
+
+Core functionality, including container deployment and internal service exposure, has been validated successfully.
+
+The desktop backend is prepared for further integration with the Guacamole layer in the next project stage.
