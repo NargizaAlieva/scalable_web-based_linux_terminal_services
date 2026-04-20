@@ -42,3 +42,5 @@ This design ensures a clear separation of concerns:
 - Guacamole handles user access and session management
 
 Such separation improves modularity, scalability, and maintainability of the system.
+
+The desktop backend is designed as a reusable containerized runtime environment that supports multiple desktop instances and future scalability within the system.
