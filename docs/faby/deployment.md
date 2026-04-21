@@ -82,3 +82,40 @@ During Week 2, the NGINX Ingress Controller was verified and tested. A schedulin
 - ✅ Ingress controller running
 - ✅ Controller pods in Running state
 - ✅ Basic access test successful
+
+
+
+
+
+
+# Week 3 – Ingress Routing Configuration
+
+## Objective
+The goal of Week 3 was to create and verify ingress-based routing.
+
+## Resources Applied
+The following manifests were applied:
+
+kubectl create namespace ingress
+kubectl apply -f k8s/ingress/test-app.yaml
+kubectl apply -f k8s/ingress/hello-ingress.yaml
+
+## Created Resources
+The following resources were created in the `ingress` namespace:
+- deployment: hello-app
+- service: hello-service
+- ingress: hello-ingress
+
+## Ingress Configuration
+The ingress was configured with:
+- host: hello.local
+- path: /
+- backend: hello-service:80
+
+## Routing Result
+The routing worked successfully. Requests sent with the host `hello.local` were forwarded to the backend application through the NGINX Ingress Controller.
+
+## Deliverables – Week 3
+- ✅ ingress.yaml applied
+- ✅ backend service connected
+- ✅ routing works

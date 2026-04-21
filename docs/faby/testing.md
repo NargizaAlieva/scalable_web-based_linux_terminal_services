@@ -69,3 +69,29 @@ This confirms that:
 - host-based routing works
 - traffic is forwarded to the backend service
 - the Week 2 objective is achieved
+
+
+
+
+
+# Week 3 – Routing Test
+
+## Verification Commands
+The following commands were used:
+
+kubectl get pods -n ingress
+kubectl get svc -n ingress
+kubectl get ingress -A
+curl -H "Host: hello.local" http://localhost
+
+## Result
+The curl request returned the Hello World page from the backend service.
+
+The response confirmed:
+- the ingress controller was reachable
+- the host rule `hello.local` matched correctly
+- the request was routed to `hello-service`
+- the backend pod answered successfully
+
+## Conclusion
+Week 3 routing was tested successfully.
