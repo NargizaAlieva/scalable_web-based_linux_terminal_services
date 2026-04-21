@@ -95,3 +95,25 @@ The response confirmed:
 
 ## Conclusion
 Week 3 routing was tested successfully.
+
+
+## Browser Test
+The browser test was executed with:
+
+http://hello.local
+
+## Observed Result
+The browser displayed a backend demo page showing:
+- server address
+- server name (pod)
+- date and URI
+
+This confirmed that the request was successfully routed to the backend service.
+
+## Important Note
+Accessing `http://localhost` returned **404 Not Found**, which is expected because the ingress rule is configured for the host `hello.local`, not `localhost`.
+
+## Deliverables – Week 3
+- ✅ ingress.yaml applied
+- ✅ backend service reachable
+- ✅ routing works
