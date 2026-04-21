@@ -115,6 +115,13 @@ The ingress was configured with:
 ## Routing Result
 The routing worked successfully. Requests sent with the host `hello.local` were forwarded to the backend application through the NGINX Ingress Controller.
 
+
+## Issue and Fix
+After recreating the cluster, the routing initially failed because the ingress controller was running on a worker node instead of the control-plane node exposing ports 80 and 443.
+
+After correcting the node placement, the routing worked successfully.
+
+
 ## Deliverables – Week 3
 - ✅ ingress.yaml applied
 - ✅ backend service connected
