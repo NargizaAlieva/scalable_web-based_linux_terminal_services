@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   name: guacamole
   namespace: backend
+  labels:
+    app: guacamole
+    tier: access
+    project: group7
 spec:
   replicas: 1
   selector:
@@ -12,6 +16,8 @@ spec:
     metadata:
       labels:
         app: guacamole
+        tier: access
+        project: group7
     spec:
       containers:
         - name: guacamole
@@ -23,3 +29,10 @@ spec:
               value: guacd
             - name: GUACD_PORT
               value: "4822"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
