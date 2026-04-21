@@ -119,3 +119,10 @@ The routing worked successfully. Requests sent with the host `hello.local` were 
 - ✅ ingress.yaml applied
 - ✅ backend service connected
 - ✅ routing works
+
+
+
+
+
+## Week 3 Summary
+During Week 3, the ingress resources were created and applied successfully. The routing configuration using `hello.local` and `hello-service` worked correctly, and the NGINX Ingress Controller forwarded requests to the backend application as expected.
