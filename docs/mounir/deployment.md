@@ -118,4 +118,70 @@ kubectl apply -f service.yaml
 
 ---
 
-# Week 3
+# Week 3 - Deployment
+
+## Objective
+
+The goal of Week 3 deployment was to deploy test services in order to verify internal DNS and service-to-service communication.
+
+---
+
+## Test Deployments
+
+### Backend Test Service
+File:
+k8s/base/examples/test-backend.yaml
+
+Command:
+```bash
+kubectl apply -f k8s/examples/test-backend.yaml
+```
+
+Description:
+
+- nginx-based test deployment
+- deployed in namespace backend
+- exposed via Service test-backend-service
+
+---
+
+### Auth Test Service
+File:
+k8s/base/examples/test-auth.yaml
+
+Command:
+```bash
+kubectl apply -f k8s/base/examples/test-auth.yaml
+```
+
+Description:
+
+- nginx-based test deployment
+- deployed in namespace auth
+- exposed via Service test-auth-service
+
+---
+
+## Verification
+
+After deployment, the resources were verified using:
+
+```bash
+kubectl get pods -n backend
+kubectl get pods -n auth
+kubectl get svc -n backend
+kubectl get svc -n auth
+kubectl get deployments -A
+```
+
+---
+
+## Result
+
+- Deployment created successfully
+- Pods are running in both namespaces
+- Service are accessible inside the cluster
+
+The cluster is ready for testing internal DNS and service communication.
+
+---

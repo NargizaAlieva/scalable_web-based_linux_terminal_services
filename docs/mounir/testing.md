@@ -173,4 +173,95 @@ The system is ready for team integration in Week 3.
 
 ---
 
-# Week 3
+# Week 3 - Testing Results
+
+## Objective
+
+The goal of Week 3 testing was to verify:
+- internal Kubernetes DNS resolution
+- service-to-service communication
+- cross-namespace communication
+
+---
+
+## 1. Same Namespace DNS Test
+
+Command:
+```bash
+kubectl run dns-debug -n backend --image=busybox:1.36 -it --rm -- sh
+```
+
+Inside the pod:
+```bash
+nslookup test-backend-service
+wget -qO- http://test-backend-service
+```
+
+Result:
+
+- DNS resolved successfully
+- Service returned nginx welcom page
+- Internal communication within namespace works
+
+---
+
+## 2. Cross Namespace Test (auth -> backend)
+
+Command:
+```bash
+kubectl run dns-debug -n auth --image=busybox:1.36 -it --rm -- sh
+```
+
+Inside the pod:
+```bash
+nslookup test-backend-service.backend.svc.cluster.local
+wget -qO- http://test-backend-service.backend.svc.cluster.local
+```
+
+Result:
+
+- DNS resolution successfully across namespaces
+- HTTP request returned nginx welcom page
+- Service reachable from another namespace
+
+---
+
+## 3. Reverse Cross Namespace (backend -> auth)
+
+Command:
+```bash
+kubectl run dns-debug -n backend --image=busybox:1.36 -it --rm -- sh
+```
+
+Inside the pod:
+```bash
+nslookup test-auth-service.auth.svc.cluster.local
+wget -qO- http://test-auth-service.auth.svc.cluster.local
+```
+
+Result:
+
+- DNS resolution successfully
+- Communication works in both directions
+- Services accessible across namespaces
+
+---
+
+## Observations
+
+- Kubernetes DNS automatically resolves service names
+- Full service DNS format:
+    ..service.cluster.local
+- NXDOMAIN messages appeared during lookup attempts but did not affect final resolution
+
+---
+
+## Conclusion
+
+- Internal DNS communication is working correctly
+- Service-to-service communication is functional
+- Cross-namespace communication is verified
+
+The Kubernetes cluster is ready for integration and scaling in Week 4.
+
+---
