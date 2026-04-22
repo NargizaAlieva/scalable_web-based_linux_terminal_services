@@ -164,5 +164,78 @@ Examples are available in:
 
 ---
 
-# Week 3
+# Week 3 - Cluster Setup Extension
+
+## Objective
+
+The goal of Week 3 setup was to prepare the cluster for internal DNS testing and service-to-service communication.
+
+---
+
+## Existing Cluster
+
+The Kubernetes cluster created in Week 1 and configured in Week 2 was reused.
+
+No new cluster setup was required. 
+
+---
+
+## Namespaces
+
+The following namespaces were used for testing:
+
+- ingress
+- backend
+- auth
+- db
+
+All namespaces were verified to exist:
+```bash
+kubectl get namespaces
+```
+
+---
+
+## Test Environment Preparation
+
+To validate internal communication, test deployments were added in:
+
+- k8s/base/examples/
+
+These test services simulate communication between components of the system.
+
+---
+
+## Test Deployment Files
+
+The following files were created:
+
+- k8s/base/examples/test-backend.yaml
+- k8s/base/examples/test-auth.yaml
+
+These deployments are used only for testing DNS and service communicationl.
+
+---
+
+## Cluster Verification Before Testing
+
+Before starting tests, the cluster state was verified:
+```bash
+kubectl get nodes
+kubectl get pods -A
+kubectl get svc -A
+```
+
+---
+
+## Result
+
+- Cluster is running correctly
+- Namespaces are available
+- Test environment prepared successfully
+
+The system is ready for Deployment and Testing phases.
+
+---
+
 
