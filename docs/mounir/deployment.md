@@ -184,4 +184,29 @@ kubectl get deployments -A
 
 The cluster is ready for testing internal DNS and service communication.
 
+## Deployment Issues and Fixes
+
+During the deployment process, a ConfigMap issue was identified. 
+
+Problem:
+- The value "POSTGRES_PORT" was initially defined as a number.
+- Kubernetes ConfigMap requires all values in the "data" field to be strings.
+
+Solution:
+- Converted the value to a string: "5432"
+
+Result:
+- The ConfigMap was successfully applied.
+- PostgreSQL deployment could proceed without errors.
+
+The desktop backend initially failed with "ImagePullBackOff" because the image "desktop:latest" was not available inside the kind cluster.
+
+Resolution:
+- built the image locally
+- loaded the image into the kind cluster
+- restarted the deployment
+
+Result: 
+- the desktop backend pod is now running successfully
+
 ---
