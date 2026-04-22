@@ -265,3 +265,28 @@ Result:
 The Kubernetes cluster is ready for integration and scaling in Week 4.
 
 ---
+
+## 4. Backend Service Validation
+
+The following backend  services were validated via internal DNS:
+
+- guacamole
+- guacd
+- postgres-service.db.svc.cluster.local
+
+Command used:
+
+```bash
+kubectl run dns-debug -n backend --image=busybox:1.36 -it --rm -- sh
+nslookup guacamole
+nslookup guacd
+nslookup postgres-service.db.svc.cluster.local
+```
+
+Result:
+
+- All services were resolved successfully by Kubernetes DNS
+- Backend and database communication paths are prepared for integration
+
+---
+
