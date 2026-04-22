@@ -75,6 +75,86 @@ Checked service.yaml files:
 - correct port configuration
 - ClusterIP usage for internal communication
 
+### Configuration Validation
+
+Additional configuration resources were reviewed:
+
+- ConfigMaps:
+    - verified correct key-value structure
+    - ensured proper usage in deployments
+
+- Secrets:
+    - verified creation and usage for sensitive data
+    - ensured no hardcore credentials in deployments
+
+Commands used:
+```bash
+kubectl get configmap -n db
+kubectl get secret -n db
+```
+
+### Ingress Validation
+
+Two types of ingress-related configurations were present:
+
+#### 1. Team-provided test configurations
+- k8s/ingress/hello-ingress.yaml
+- k8s/ingress/test-app.yaml
+
+These were used as initial example for testing ingress functionality.
+
+---
+
+#### 2. Custom NGINX Ingress Configuration (Mounir Support)
+
+The following files were implemented and completed:
+
+- k8s/ingress/nginx/deployment.yaml
+- k8s/ingress/nginx/service.yaml
+- k8s/ingress/nginx/ingress.yaml
+
+Tasks performed:
+- completed missing YAML configurations
+- ensured correct service references
+- verified routing structure
+- prepared ingress for future external access
+
+Command used:
+```bash
+kubectl get ingress -n ingress
+```
+
+Result:
+
+- ingress configuration is defined and ready
+- integration with services prepared
+
+### Backend Component Validation
+
+The backend components were reviewed and validated:
+
+#### Guacamole Layer
+- verified guacamole.deployment and guacd.deployment
+- ensured both services are properly defined
+- checked communication between guacamole and guacd
+
+Command used:
+```bash
+kubectl get pods -n backend
+kubectl get svc -n backend
+```
+
+#### Desktop Backend
+
+- verified Dockerfile for desktop container
+- ensured compatibility with Kubernetes deployment
+- confirmed that container image can be built and used
+
+Result:
+- backend components are correctly structured
+- deployments ready for integration in next phase
+
+
 ---
 
 ## 4. Deployment Execution Support
@@ -118,7 +198,11 @@ Supported debugging of issues such as:
 
 - All team members successfully deployed at least one service
 - All components are running inside the Kubernetes cluster
-- The Cluster environment is stable and ready for integration
+- ConfigMaps and Secrets are correctyl configured
+- Ingress routing is prepared and validated
+- All services are running inside the cluster
+
+The cluster environment is stable and ready for integration
 
 ---
 
