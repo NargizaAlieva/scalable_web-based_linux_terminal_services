@@ -266,7 +266,7 @@ The Kubernetes cluster is ready for integration and scaling in Week 4.
 
 ---
 
-## 4. Backend Service Validation
+## 4. Backend and Database Service Validation
 
 The following backend  services were validated via internal DNS:
 
@@ -287,6 +287,41 @@ Result:
 
 - All services were resolved successfully by Kubernetes DNS
 - Backend and database communication paths are prepared for integration
+
+Additionl services were tested from a debug pod in the "backend" namespace.
+
+### Guacamole Service Test
+
+Command:
+```bash
+wget -qO- http://guacamole:8080
+```
+
+Result:
+
+- The service responded with HTTP 404
+- This confirms that the Guacamole service is reachable
+- The response indicates application-level connectivity, even though the root path was not available
+
+---
+
+### PostgreSQL DNS Test
+
+Command:
+```bash
+nslookup postgres-service.db.svc.cluster.local
+```
+
+Result:
+- DNS resolution successful
+- PostgreSQL service is reachable through Kubernetes internal DNS
+
+---
+
+### Conclusion
+
+The backend and database services are correctly registered in the cluster.
+Internal communication between components is working and ready for further integration.
 
 ---
 
