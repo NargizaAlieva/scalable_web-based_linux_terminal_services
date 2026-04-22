@@ -202,6 +202,11 @@ Supported debugging of issues such as:
 - Ingress-related services are present
 - Internal DNS resolution between backend and database components is working
 
+Additional validation confirmed that:
+- the Guacamole service responds via HTTP
+- the PostgreSQL service is resolvable via internal Kubernetes DNS
+- backend-to-database communication pahts are available for integration
+
 The cluster is now ready for component integration in the next phase.
 
 ---
