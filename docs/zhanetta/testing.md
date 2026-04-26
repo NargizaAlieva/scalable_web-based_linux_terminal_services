@@ -74,3 +74,79 @@ The desktop backend image has been successfully built, and the desktop service h
 Core functionality, including container deployment and internal service exposure, has been validated successfully.
 
 The desktop backend is prepared for further integration with the Guacamole layer in the next project stage.
+
+---
+
+## Local RDP Connectivity Test (Week 3)
+
+Command:
+```bash
+docker run -d --name desktop-test -p 3389:3389 desktop:latest
+```
+
+Result:
+
+* desktop container started successfully
+* port 3389 exposed and accessible from host
+* container remained stable during runtime
+
+---
+
+## XFCE Desktop Session Test
+
+Connection:
+
+localhost:3389
+
+Credentials:
+```bash
+username: desktopuser
+password: desktoppass
+```
+
+Result:
+
+* RDP connection was successfully established
+* XFCE desktop environment loaded correctly
+* graphical user interface was fully functional
+* user session started without errors
+
+---
+
+## Restart and Reconnection Test
+
+Command:
+```bash
+docker restart desktop-test
+```
+
+Result:
+
+* container restarted successfully
+* xrdp service became available again after restart
+* reconnection to localhost:3389 was successful
+* XFCE desktop loaded correctly after reconnecting
+
+---
+
+## Observations
+
+* initial connection required a few seconds to establish
+* no crashes or session failures observed
+* container behaved as a stable desktop environment
+* issue with xrdp-sesman after restart was resolved by cleaning PID files in Dockerfile
+
+---
+
+## Summary (Week 3)
+
+The desktop backend container was successfully validated locally.
+
+The system supports:
+
+* RDP connectivity
+* XFCE graphical desktop environment
+* stable user sessions
+* successful reconnection after container restart
+
+This confirms that the desktop backend layer is fully functional and ready for integration with the Guacamole layer.
