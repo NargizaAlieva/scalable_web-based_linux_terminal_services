@@ -33,7 +33,7 @@ kubectl get svc -n db
 
 Result:
 
-* `postgres-servic`e created successfully
+* `postgres-service` created successfully
 * type: ClusterIP
 * port 5432 exposed for internal access
 
@@ -77,3 +77,136 @@ The testing confirms that:
 The PostgreSQL deployment is fully operational and accessible within the Kubernetes cluster.
 
 All required connectivity and functionality checks have been successfully validated. The database is ready for integration with authentication and backend components in the next development stages.
+
+---
+
+# Database Validation (Week 3)
+
+This section describes the validation of database operations and data integrity.
+
+The goal is to verify that the schema supports correct data manipulation and enforces constraints.
+
+---
+
+## Execution of Validation Scripts
+
+The validation was performed using SQL scripts executed inside the PostgreSQL container:
+
+### Linux/macOS
+
+```bash
+kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db < k8s/db/postgres/validation.sql
+kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db < k8s/db/postgres/integrity-test.sql
+```
+
+### PowerShell (Windows)
+
+```bash
+Get-Content .\k8s\db\postgres\validation.sql | kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db
+Get-Content .\k8s\db\postgres\integrity-test.sql | kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db
+```
+
+Replace `<postgres-pod>` with the actual pod name obtained from:
+
+`kubectl get pods -n db`
+
+---
+
+## CRUD Operations
+
+The following operations were tested using SQL scripts:
+
+### Insert
+
+- inserted user into `app_users`
+- inserted connection configuration into `connection_config`
+
+Result:
+
+* records successfully created
+
+---
+
+### Read
+
+- queried both tables using `SELECT`
+
+Result:
+
+* stored data returned correctly
+
+---
+
+### Update
+
+- updated user role
+
+Result:
+
+* data updated successfully
+
+---
+
+### Delete
+
+- deleted user from `app_users`
+
+Result:
+
+* corresponding `connection_config` entries removed automatically (CASCADE)
+
+---
+
+## Constraint Validation
+
+The following constraints were tested:
+
+### UNIQUE Constraint
+
+- duplicate username insertion attempted
+- duplicate email insertion attempted
+
+Result:
+
+* database rejected duplicate entries
+
+---
+
+### CHECK Constraints
+
+- invalid port value tested
+- empty values tested
+
+Result:
+
+* invalid data rejected
+
+---
+
+### ENUM Constraint
+
+- invalid protocol value tested
+
+Result:
+
+* only allowed values (`RDP`, `SSH`, `VNC`) accepted
+
+---
+
+## Validation Results
+
+The database correctly enforces:
+
+* data consistency
+* relationship integrity
+* constraint validation
+
+All CRUD operations function as expected, and invalid data is prevented from being stored.
+
+---
+
+## Summary (Week 3)
+
+In Week 3, database operations and constraints were successfully validated.
+
+The results confirm that the schema is functional, reliable, and ready for integration with other system components.

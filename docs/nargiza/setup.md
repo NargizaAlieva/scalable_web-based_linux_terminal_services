@@ -36,8 +36,14 @@ Expected result: PostgreSQL pod is in `Running` state.
 
 ### Execute Database Schema
 
+**Linux/macOS:**
 ```bash
-kubectl exec -i <postgres-pod> -n db -- psql -U cloud -d cloud < k8s/db/postgres/init.sql
+kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db < k8s/db/postgres/init.sql
+```
+
+**PowerShell (Windows):**
+```bash
+Get-Content .\k8s\db\postgres\init.sql | kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db
 ```
 
 Replace <postgres-pod> with the actual pod name from:
@@ -46,8 +52,14 @@ Replace <postgres-pod> with the actual pod name from:
 
 ### (Optional) Run Validation
 
+**Linux/macOS:**
 ```bash
-kubectl exec -i <postgres-pod> -n db -- psql -U cloud -d cloud < k8s/db/postgres/validation.sql
+kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db < k8s/db/postgres/validation.sql
+```
+
+**PowerShell (Windows):**
+```bash
+Get-Content .\k8s\db\postgres\validation.sql | kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db
 ```
 
 This step verifies that database operations execute successfully.
