@@ -1,3 +1,7 @@
+-- Clean previous test data
+DELETE FROM connection_config;
+DELETE FROM app_users;
+
 -- Insert test users
 INSERT INTO app_users (username, email, role)
 VALUES
