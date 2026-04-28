@@ -115,3 +115,11 @@ This confirms that end-to-end communication within the system is functional.
 The testing process confirms that the deployment of the Guacamole layer was successful.
 
 All required components function as expected, and the system is prepared for further integration and extension.
+
+## Week 4 Result
+
+In Week 4, the Guacamole layer was successfully integrated with the desktop backend.
+
+A working remote desktop session was established through the browser,
+confirming end-to-end communication between all system components.
+The XFCE desktop environment was successfully displayed in the browser.
