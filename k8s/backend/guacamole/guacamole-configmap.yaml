@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guacamole-user-mapping
+  namespace: backend
+data:
+  user-mapping.xml: |
+    <user-mapping>
+      <authorize username="guacuser" password="guacpass">
+        <connection name="Week 3 Dummy RDP Desktop">
+          <protocol>rdp</protocol>
+          <param name="hostname">desktop-service</param>
+          <param name="port">3389</param>
+          <param name="username">desktopuser</param>
+          <param name="password">password</param>
+          <param name="ignore-cert">true</param>
+        </connection>
+      </authorize>
+    </user-mapping>
