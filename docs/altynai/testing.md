@@ -51,7 +51,7 @@ Expected result:
 
 To test user access, port forwarding is used:
 
-kubectl port-forward svc/guacamole 8080:8080 -n backend
+kubectl port-forward svc/guacamole-service 8080:8080 -n backend
 
 Then the following address is opened in the browser:
 
@@ -61,22 +61,52 @@ The Guacamole login interface should be displayed.
 
 ---
 
+### 3.4 RDP Connection Test
+
+After accessing the Guacamole interface, a predefined connection is available.
+
+The connection is configured to use the RDP protocol and connects to the desktop backend via:
+
+desktop-service:3389
+
+Login credentials:
+
+- Guacamole login:
+  username: guacuser  
+  password: guacpass  
+
+- Desktop session:
+  username: desktopuser  
+  password: desktoppass  
+
+Expected result:
+
+- the connection is visible in the interface  
+- selecting the connection opens a remote desktop session  
+- the XFCE desktop environment loads successfully in the browser  
+
+---
+
 ## 4. Results
 
 The validation confirms that:
 
 - all pods are running without errors  
 - services are correctly configured  
-- communication between components is functional  
+- communication between Guacamole and guacd is functional  
 - the web interface is accessible  
+- a successful RDP connection to the desktop backend is established  
+- the XFCE desktop environment loads correctly in the browser 
 
 ---
 
 ## 5. Interpretation
 
-The successful validation indicates that the Guacamole layer is fully operational at the access level.
+The successful validation indicates that the Guacamole layer is fully operational.
 
-Although the backend desktop connection is not yet integrated, the system is ready for the next phase of development.
+The system not only provides browser-based access, but also establishes a working connection to the desktop backend.
+
+This confirms that end-to-end communication within the system is functional.
 
 ---
 

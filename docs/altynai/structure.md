@@ -67,3 +67,21 @@ This allows both components to communicate through Kubernetes internal networkin
 At the end of Week 1, the architecture of the Guacamole layer was defined and its role within the overall system was clarified.
 
 This structural understanding is necessary before deployment and integration with the desktop backend.
+
+---
+
+# Structure Update (Week 3)
+
+In Week 3, the planned Guacamole structure was extended with a basic RDP backend connection.
+
+The communication flow was updated to:
+
+Browser → Guacamole Web Application → guacd → desktop-service → XFCE Desktop
+
+The desktop backend is accessed through the Kubernetes Service:
+
+desktop-service:3389
+
+A ConfigMap was added to provide the Guacamole connection configuration.
+
+This confirms that the Guacamole layer is not only deployed as a separate component, but also structurally connected to the desktop backend through internal Kubernetes networking.
