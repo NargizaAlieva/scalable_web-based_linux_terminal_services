@@ -2,65 +2,48 @@
 
 ## Overview
 
-This document describes how the authentication and database layer is organized within the project structure and how it integrates into the overall system architecture.
+This document describes how the authentication and database layer is organized within the system and how it integrates into the overall architecture.
 
 ---
 
 # Structure Design (Week 1)
 
-## Relevant Directories
+## Components
 
-The authentication and database layer is organized in the following directories:
+The authentication and database layer consists of:
 
-- `k8s/auth/keycloak/`
-- `k8s/db/postgres/`
-
-These directories define the structure for deploying and managing the authentication and database components within the Kubernetes environment.
+- **Keycloak** — authentication and access control
+- **PostgreSQL** — persistent data storage
 
 ---
 
 ## Namespace Mapping
 
-Each component is assigned to a dedicated namespace:
+Each component is deployed in a dedicated Kubernetes namespace:
 
 - `auth` → Keycloak
 - `db` → PostgreSQL
 
-This separation improves organization, enhances security through isolation, and simplifies resource management.
+This separation improves organization, security, and maintainability.
 
 ---
 
 ## Role in System Architecture
 
-The authentication and database layer interacts with other system components as follows:
+This layer is responsible for:
 
-- the authentication service provides user identity verification
-- other components rely on stored data
-- all services communicate using Kubernetes DNS
+- user authentication
+- persistent data storage
+- maintaining a consistent system state
 
-This ensures loose coupling between components while maintaining efficient communication.
-
----
-
-## Purpose of This Layer
-
-This layer provides:
-
-- secure user authentication
-- centralized data storage
-- a persistent and reliable system state
-
-These functions ensure consistency of user identity and system data across the platform.
+Other components rely on this layer for identity verification and data access.
 
 ---
 
 ## Summary (Week 1)
 
-In Week 1, the structure of the authentication and database layer was defined at a conceptual level.
-
-The relevant directories, namespace separation, and responsibilities of Keycloak and PostgreSQL were established. The role of this layer within the distributed system architecture was clarified.
-
-This forms the foundation for implementing and deploying the database and authentication components.
+In Week 1, the structure and responsibilities of the authentication and database layer were defined.  
+The interaction between components and their role in the distributed system were established.
 
 ---
 
@@ -68,52 +51,162 @@ This forms the foundation for implementing and deploying the database and authen
 
 ## Directory Implementation
 
-The PostgreSQL deployment was implemented in:
+The PostgreSQL deployment is located in:
 
 - `k8s/db/postgres/`
-
-This directory contains the Kubernetes manifests used to deploy and configure the database service.
 
 ---
 
 ## Implemented Resources
 
-The following resources were created and applied:
+The following Kubernetes resources are used:
 
-- `deployment.yaml` – defines and manages the PostgreSQL container
-- `service.yaml` – enables internal communication within the cluster
-- `secret.yaml` – provides secure database credentials
-- `configmap.yaml` – provides non-sensitive configuration
+- `deployment.yaml` — manages the PostgreSQL container
+- `service.yaml` — enables internal communication
+- `secret.yaml` — stores credentials securely
+- `configmap.yaml` — provides configuration values
 
 ---
 
 ## Resource Interaction
 
-After deployment, the resources operate together as follows:
-
-- the **Deployment** creates and maintains the PostgreSQL pod
-- the **Secret** supplies secure credentials to the container
-- the **ConfigMap** provides configuration values
-- the **Service** exposes PostgreSQL internally via a stable DNS name
-
-This ensures that the database is properly configured, securely managed, and accessible to other services.
+- **Deployment** creates and maintains the database pod
+- **Secret** provides credentials
+- **ConfigMap** provides configuration
+- **Service** exposes PostgreSQL via DNS (`postgres-service`)
 
 ---
 
 ## Verification
 
-The implementation was validated by deploying all manifests and verifying that:
+The setup was verified by:
 
-- the PostgreSQL pod reached the **Running** state
-- the Service enabled internal communication via `postgres-service`
-- the database was accessible using the configured credentials
+- confirming the pod is in `Running` state
+- confirming service accessibility via DNS
+- successfully connecting to the database
 
 ---
 
 ## Summary (Week 2)
 
-In Week 2, the PostgreSQL structure was implemented and validated within the Kubernetes environment.
+In Week 2, PostgreSQL was deployed and validated inside the Kubernetes cluster.  
+The database is now operational and ready for use.
 
-All required Kubernetes resources were deployed and verified, ensuring that the database is correctly configured and accessible inside the cluster.
+---
 
-This confirms that the database layer is operational and ready for integration with authentication and other system components in the next stages.
+# Database Structure and Stored Data (Week 3)
+
+## Data Model
+
+The database schema consists of two main tables:
+
+- `app_users`
+- `connection_config`
+
+---
+
+## app_users Table
+
+This table stores application-level user data.
+
+Stored fields:
+
+- `id` — unique identifier
+- `username` — unique username
+- `email` — unique email address
+- `role` — user role (`admin`, `user`)
+- `created_at` — creation timestamp
+
+This table represents user-related data used by the system.
+
+---
+
+## connection_config Table
+
+This table stores remote desktop connection configuration.
+
+Stored fields:
+
+- `id` — unique identifier
+- `user_id` — reference to user
+- `desktop_name` — name of connection
+- `protocol` — connection protocol (`RDP`, `SSH`, `VNC`)  
+  (restricted by ENUM `protocol_type`)
+- `target_host` — internal service or host
+- `target_port` — connection port
+
+This table enables storage of user-specific configuration data.
+
+---
+
+## Relationship Between Tables
+
+The `connection_config` table references `app_users`:
+
+- `connection_config.user_id → app_users.id`
+
+The relationship uses `ON DELETE CASCADE`, meaning:
+
+- when a user is deleted
+- all related connection configurations are automatically removed
+
+This ensures referential integrity of stored data.
+
+---
+
+## Data Integrity
+
+The schema enforces data correctness using:
+
+- **PRIMARY KEY** — unique identification
+- **FOREIGN KEY** — table relationships
+- **UNIQUE constraints** — prevent duplicate usernames and emails
+- **CHECK constraints**:
+    - basic email format validation (`LIKE '%@%'`)
+    - allowed roles (`admin`, `user`)
+    - non-empty values
+    - valid port range (1–65535)
+- **ENUM type** — restricts allowed protocol values (`RDP`, `SSH`, `VNC`)
+
+---
+
+## ENUM Usage
+
+A custom ENUM type is used:
+
+- `protocol_type` → (`RDP`, `SSH`, `VNC`)
+
+This ensures that only valid and predefined protocol values can be stored, improving data consistency and preventing invalid input.
+
+---
+
+## Why Persistence Is Required
+
+Containers in Kubernetes are ephemeral, meaning they can be restarted or recreated at any time.
+
+Without persistent storage, all data would be lost after a restart.
+
+PostgreSQL ensures that structured data is stored reliably and remains available.
+
+In later stages, Persistent Volume Claims (PVC) will be used to ensure durability across restarts and failures.
+
+---
+
+## Role of the Database in the System
+
+The database supports the identity and persistence layer by:
+
+- storing user-related data
+- storing configuration data
+- enabling a consistent system state across services
+
+It prepares the system for integration with Keycloak and other components.
+
+---
+
+## Summary (Week 3)
+
+In Week 3, the database schema was implemented and documented.  
+The data model defines tables, relationships, and constraints, ensuring data consistency and usability.
+
+This establishes a functional persistence layer for the system.
