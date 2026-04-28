@@ -1,17 +1,20 @@
+-- Clean previous test data
+DELETE FROM app_users WHERE username = 'testuser';
+
 -- Insert valid user
 INSERT INTO app_users (username, email, role)
-VALUES ('nargiza', 'nargiza@example.com', 'user');
+VALUES ('testuser', 'testuser@example.com', 'user');
 
 -- Verify insert
 SELECT * FROM app_users;
 
 -- This should fail because username is UNIQUE
 INSERT INTO app_users (username, email, role)
-VALUES ('nargiza', 'nargiza2@example.com', 'admin');
+VALUES ('testuser', 'testuser2@example.com', 'admin');
 
 -- This should fail because email is UNIQUE
 INSERT INTO app_users (username, email, role)
-VALUES ('nargiza2', 'nargiza@example.com', 'admin');
+VALUES ('testuser2', 'testuser@example.com', 'admin');
 
 -- This should fail because port is outside the allowed range 1–65535
 INSERT INTO connection_config (
@@ -22,7 +25,7 @@ INSERT INTO connection_config (
     target_port
 )
 VALUES (
-           (SELECT id FROM app_users WHERE username = 'bob'),
+           (SELECT id FROM app_users WHERE username = 'testuser'),
            'InvalidDesktop',
            'RDP',
            'desktop-service',
