@@ -10,21 +10,21 @@ This document describes how the authentication and database layer will be deploy
 
 ## Components
 
-The layer consists of:
+The authentication and database layer is composed of the following core components:
 
-- Keycloak (authentication service)
-- PostgreSQL (database service)
+- **Keycloak** — responsible for authentication and access control
+- **PostgreSQL** — responsible for persistent data storage
 
 ---
 
 ## Namespace Usage
 
-The services are deployed in separate namespaces:
+The components are deployed in dedicated Kubernetes namespaces:
 
-- auth → Keycloak
-- db → PostgreSQL
+- `auth` → Keycloak
+- `db` → PostgreSQL
 
-This separation improves organization, security, and maintainability.
+This separation enhances security, simplifies management, and allows independent scaling of system components.
 
 ---
 
@@ -32,8 +32,8 @@ This separation improves organization, security, and maintainability.
 
 Each component will be deployed using:
 
-- Kubernetes Deployment (for running containers)
-- Kubernetes Service (for internal communication)
+- **Deployments** are used to manage containerized applications
+- **Services** provide stable internal endpoints for communication
 
 Services communicate using Kubernetes DNS rather than fixed IP addresses.
 
@@ -62,64 +62,36 @@ This will be implemented using Persistent Volume Claims (PVC), allowing data to 
 
 ## Summary (Week 1)
 
-In Week 1, the authentication and database layer was conceptually designed as part of the overall system architecture.
+In Week 1, the authentication and database layer was designed as part of the overall system architecture. The responsibilities of Keycloak and PostgreSQL, their interaction with other components, and the Kubernetes-based deployment strategy were defined. Additionally, the need for persistent storage was identified.
 
-The roles of Keycloak and PostgreSQL were defined, including their interaction with other components such as Guacamole and backend services. Additionally, the deployment approach using Kubernetes resources and the need for persistent storage were identified.
-
-This phase established the foundation required for the implementation of the database layer in the following weeks.
+This design phase provides the foundation for the implementation carried out in subsequent weeks.
 
 ---
 
 # PostgreSQL Deployment and Implementation (Week 2)
 
-## Components
-
-The following component was deployed:
-
-- PostgreSQL (database service)
-
----
-
-## Namespace Usage
-
-The database is deployed in the dedicated namespace:
-
-- db → PostgreSQL
-
-This ensures logical separation and better management of database resources.
-
----
-
 ## Deployment Configuration
 
-PostgreSQL is deployed using a Kubernetes Deployment resource.
+PostgreSQL was deployed using a Kubernetes Deployment with the following configuration:
 
-Key configuration details:
+- **Image:** `postgres:16`
+- **Replicas:** `1`
+- **Container Port:** `5432`
+- **Resource Limits:** configured for CPU and memory
 
-- Image: postgres:16
-- Replicas: 1
-- Container port: 5432
-- Resource limits defined for CPU and memory
-
-Environment variables are configured using a Kubernetes Secret to securely provide:
-
-- database name
-- username
-- password
+Sensitive configuration values are injected via environment variables sourced from Kubernetes Secrets.
 
 ---
 
 ## Configuration Management
 
-Two Kubernetes resources are used for configuration:
-
 ## Secret
 
 A Secret is used to store sensitive data:
 
-- POSTGRES_DB
-- POSTGRES_USER
-- POSTGRES_PASSWORD
+- `POSTGRES_DB`
+- `POSTGRES_USER`
+- `POSTGRES_PASSWORD`
 
 This avoids hardcoding credentials in the deployment.
 
@@ -127,7 +99,7 @@ This avoids hardcoding credentials in the deployment.
 
 A ConfigMap is used for non-sensitive configuration:
 
-- POSTGRES_PORT
+- `POSTGRES_PORT`
 
 ---
 
@@ -135,43 +107,29 @@ A ConfigMap is used for non-sensitive configuration:
 
 An internal Kubernetes Service is created:
 
-- Name: postgres-service
-- Type: ClusterIP
-- Port: 5432
+- **Name:** `postgres-service`
+- **Type:** `ClusterIP`
+- **Port:** `5432`
 
-The ClusterIP service enables internal communication between services inside the cluster using Kubernetes DNS.
+The service is accessible within the cluster via its DNS name:
 
----
-
-## Integration in System Architecture
-
-PostgreSQL is prepared as a central database service for later integration with Keycloak and, if required by the final system design, Guacamole.
-
-It will be accessed by:
-
-- Keycloak for authentication and user data
-- Guacamole for configuration and session-related data
-
-All services communicate using the internal DNS name:
-
-`postgres-service`
+- `postgres-service`
 
 ---
 
-## Persistence Consideration
+## Connectivity Verification
 
-For this stage, PostgreSQL is deployed without persistent storage.
 
-Persistent Volume Claims (PVC) will be introduced in later stages to ensure data durability across container restarts.
+To validate the deployment, internal connectivity was tested using a temporary client container within the cluster.
+
+The PostgreSQL instance was successfully accessed via the service name, confirming correct service configuration and proper DNS-based service discovery.
 
 ---
 
 ## Summary (Week 2)
 
-The PostgreSQL database has been successfully deployed in the Kubernetes cluster and is fully accessible within the db namespace.
+In Week 2, PostgreSQL was successfully deployed and integrated into the Kubernetes cluster. The implementation includes secure credential management using Secrets, flexible configuration via ConfigMaps, and verified internal connectivity through a ClusterIP service.
 
-The deployment includes secure configuration using Kubernetes Secrets, environment configuration using ConfigMaps, and internal communication via a ClusterIP service.
-
-The database is now prepared for integration with authentication and backend components in the subsequent development phases.
+This establishes a stable and functional database layer, ready for integration with authentication and backend components in the following phases.
 
 ---
