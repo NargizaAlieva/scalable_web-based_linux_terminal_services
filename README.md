@@ -73,6 +73,11 @@ kubectl create namespace db
 
 # deploy PostgreSQL
 kubectl apply -f k8s/db/postgres/
+kubectl get pods -n db
+
+# execute database schema
+# replace <postgres-pod> with the actual pod name from kubectl get pods -n db
+kubectl exec -i <postgres-pod> -n db -- psql -U cloud -d cloud < k8s/db/postgres/init.sql
 ```
 
 ---
