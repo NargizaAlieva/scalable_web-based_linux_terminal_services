@@ -49,3 +49,31 @@ This includes:
 At the end of Week 1, the function of the Guacamole layer was analyzed and the required components for deployment were identified.
 
 This preparation creates the basis for Week 2, in which guacd and Guacamole are deployed and validated in the Kubernetes cluster.
+
+---
+
+# Setup Update (Week 2)
+
+In Week 2, the Guacamole layer was prepared for deployment in Kubernetes.
+
+The guacd and Guacamole images were configured and deployed using Kubernetes Deployment and Service resources.
+
+Internal communication between components was established using Kubernetes DNS.
+
+All required resources were applied in the `backend` namespace, providing a working base for further configuration in Week 3.
+
+---
+
+# Setup Update (Week 3)
+
+In Week 3, the system was prepared for a basic RDP connection.
+
+The desktop backend image was built and loaded into the Kubernetes cluster, and the desktop deployment was applied.
+
+Guacamole and guacd were deployed together with a ConfigMap providing connection configuration.
+
+The system is configured to connect to the desktop backend via:
+
+desktop-service:3389
+
+All required components are now prepared for establishing a browser-based remote desktop connection.
