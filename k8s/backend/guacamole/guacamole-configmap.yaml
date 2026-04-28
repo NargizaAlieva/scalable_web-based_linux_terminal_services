@@ -12,7 +12,7 @@ data:
           <param name="hostname">desktop-service</param>
           <param name="port">3389</param>
           <param name="username">desktopuser</param>
-          <param name="password">password</param>
+          <param name="password">desktoppass</param>
           <param name="ignore-cert">true</param>
         </connection>
       </authorize>
