@@ -106,3 +106,43 @@ The system is ready for validation and browser-based access.
 The Guacamole layer was successfully deployed in the Kubernetes environment.
 
 This deployment establishes the foundation for remote desktop access and prepares the system for further integration with the desktop backend.
+
+## 10. Configuration via ConfigMap
+
+The Guacamole deployment uses a Kubernetes ConfigMap to provide runtime configuration.
+
+The ConfigMap contains a `user-mapping.xml` file, which defines:
+
+- user credentials
+- connection parameters
+- target RDP service
+
+This configuration is mounted into the Guacamole container and used at runtime.
+
+The use of ConfigMap allows dynamic configuration without rebuilding the container image.
+
+## 11. Integration with Desktop Deployment
+
+The Guacamole deployment is integrated with the desktop backend deployment via Kubernetes Services.
+
+The target service is:
+
+desktop-service (port 3389)
+
+The connection is resolved using Kubernetes internal DNS:
+
+desktop-service.backend.svc.cluster.local
+
+This ensures that the Guacamole layer can dynamically connect to the desktop backend without hardcoded IP addresses.
+
+## 12. Deployment Update in Week 3
+
+In Week 3, the Guacamole deployment was extended to include a connection to the desktop backend.
+
+This required:
+
+- adding a ConfigMap with connection configuration
+- mounting the configuration into the container
+- ensuring communication with guacd and desktop-service
+
+No changes to the container image were required, demonstrating the flexibility of Kubernetes-based configuration.
