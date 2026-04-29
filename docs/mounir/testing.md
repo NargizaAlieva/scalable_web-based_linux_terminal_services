@@ -325,3 +325,72 @@ Internal communication between components is working and ready for further integ
 
 ---
 
+# Week 4 - Testing Results
+
+## Pod Restart Test
+
+Command:
+
+```bash
+kubectl delete pod <pod-name> -n backend
+```
+
+Result:
+* Pod was automatically recreated
+* Number of replicas remained constant
+
+Conclusion:
+* Kubernetes self-healing works correctly
+
+---
+
+## Scaling Test
+
+### Scale Up
+```bash
+kubectl scale deployment scaling-test-deployment --replicas=3 -n backend
+```
+
+Result:
+* 3 pods running
+
+---
+
+### Scale Down
+```bash
+kubectl scale deployment scaling-test-deployment --replicas=1 -n backend
+```
+
+Result:
+* 1 pod running
+
+---
+
+## Service Stability Test
+
+Command:
+```bash
+kubectl run rest-client --image=busybox:1.36 -it --rm --restart=Never -n backend -- sh
+```
+
+Inside container:
+```bash
+wget -qO- http://scaling-test-service
+```
+
+Result:
+* Service reachable during scaling
+
+---
+
+## Conclusion
+
+* Pod restart (self-healing) works
+* Scaling works correctly
+* Services remain stable during scaling
+
+The cluster is stable and ready for further integration.
+
+---
+
+

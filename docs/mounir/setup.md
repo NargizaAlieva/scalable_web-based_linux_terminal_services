@@ -238,4 +238,47 @@ The system is ready for Deployment and Testing phases.
 
 ---
 
+# Week 4 - Scaling Setup
+
+## Objective
+Prepare the Kubernetes cluster for scaling and stability testing.
+
+---
+
+## Scaling Test Resources
+The following resources were created:
+
+* Deployment: scaling-test-deployment
+* Service: scaling-test-service
+* Namespace: backend
+
+---
+
+## Deployment Configuration
+The deployment was configured with multiple replicas:
+
+```yaml
+replicas: 2
+``` 
+
+This allows testing horizontal scaling and pod distribution
+
+---
+
+## Cluster Requirements
+
+* Kubernetes cluster running (Week 1)
+* Namespace configured (Week 1)
+* Templates defined (Week 2)
+* Service communication working (Week 3)
+
+---
+
+## Notes
+
+* Scaling is only applied to stateless services
+* Each deployment must define resources limits
+* Services must use labels consistently
+
+---
 

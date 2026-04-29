@@ -210,3 +210,56 @@ Result:
 - the desktop backend pod is now running successfully
 
 ---
+
+# Week 4 - Deployment & Scaling
+
+## Scaling a Deployment
+To scale a deployment, use:
+
+```bash
+kubectl scale deployment <deployment-name> --replicas=<number> -n <namespace>
+```
+
+---
+
+## Example
+Scale to 3 replicas:
+
+```bash
+kubectl scale deployment scaling-test-deployment --replicas=3 -n backend
+```
+
+Scale down to 1 replica:
+```bash
+kubectl scale deployment scaling-test-deployment --replicas=1 -n backend
+``` 
+
+---
+
+## Verify Scaling
+
+```bash
+kubectl get pods -n backend
+```
+
+Expected:
+
+* Number of pods matches replicas
+
+---
+
+## Best Practises
+
+* Stateless services -> scalable
+* Database -> handled separately
+* Minimum replicas for critical services: 2
+
+---
+
+## Pod Restart Behavior
+Kubernetes automatically restarts pods when they fail or are deleted.
+
+This ensures high availability and system stability.
+
+---
+
