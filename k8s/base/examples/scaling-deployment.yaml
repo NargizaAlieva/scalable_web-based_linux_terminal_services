@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scaling-test-deployment
+  namespace: backend
+  labels:
+    app: scaling-test
+    tier: backend
+    project: group7
+spec:
+  replicas: 2
+  selector: 
+    matchLabels:
+      app: scaling-test
+  template:
+    metadata:
+      labels:
+        app: scaling-test
+        tier: backend
+        project: group7
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 80
+

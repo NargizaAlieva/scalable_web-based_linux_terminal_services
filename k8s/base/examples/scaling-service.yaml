@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: scaling-test-service
+  namespace: backend
+  labels:
+    app: scaling-test
+    project: group7
+spec:
+  selector:
+    app: scaling-test
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+  type: ClusterIP
+
