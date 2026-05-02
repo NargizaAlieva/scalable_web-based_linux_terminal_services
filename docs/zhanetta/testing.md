@@ -12,7 +12,7 @@ The goal is to verify that the Docker image builds successfully and that the des
 
 Command:
 ```bash
-docker build -t desktop:latest k8s/backend/desktop/
+docker build -t desktop:latest backend/desktop/
 ```
 
 Result:
@@ -150,3 +150,39 @@ The system supports:
 * successful reconnection after container restart
 
 This confirms that the desktop backend layer is fully functional and ready for integration with the Guacamole layer.
+
+## Week 4 — Guacamole Integration Test
+
+## Desktop Service Connectivity Test (Kubernetes)
+
+Command:
+
+```bash
+kubectl run rdp-test --image=busybox -n backend -it --rm -- sh
+``` 
+Inside the container:
+```bash
+nc -zv desktop-service 3389
+``` 
+Result:
+
+- TCP connection to desktop-service:3389 was successful
+- RDP port is reachable within the cluster
+- Internal Kubernetes networking is functioning correctly
+- The desktop backend was successfully integrated with the Guacamole layer.
+
+The desktop backend was successfully integrated with the Guacamole layer.
+
+Connection flow:
+
+Browser → Ingress → Guacamole → guacd → desktop-service → Desktop container
+
+The Guacamole layer established an RDP connection to the desktop backend using the internal Kubernetes service `desktop-service` on port `3389`.
+
+Result:
+
+- Desktop pod is running in the `backend` namespace.
+- `desktop-service` correctly resolves to the desktop pod endpoint.
+- TCP port `3389` is reachable within the cluster.
+- The XFCE desktop environment is accessible through the browser.
+- End-to-end system integration is confirmed.

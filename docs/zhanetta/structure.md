@@ -45,13 +45,16 @@ It allows other system components, especially Guacamole, to communicate with the
 
 ## Communication Flow
 
-The planned communication flow is:
+The system communication flow is defined as:
 
-Browser → Ingress → Guacamole → Desktop Backend
+Browser → Ingress → Guacamole → guacd → Desktop Backend
+
+Guacamole acts as a gateway between the browser and the desktop backend.
+
+The `guacd` daemon handles the RDP connection to the desktop container on port 3389.
 
 The desktop backend does not interact with the browser directly.
 
-Instead, Guacamole connects to the desktop backend using the RDP protocol through port 3389.
 
 ## Separation of Responsibilities
 
