@@ -210,3 +210,96 @@ All CRUD operations function as expected, and invalid data is prevented from bei
 In Week 3, database operations and constraints were successfully validated.
 
 The results confirm that the schema is functional, reliable, and ready for integration with other system components.
+
+---
+
+# Authentication Testing (Week 4)
+
+## Overview
+
+This section describes the validation of the Keycloak authentication system.
+
+The goal is to verify that user authentication works correctly and that multiple users can access the system.
+
+---
+
+## Test Environment
+
+Keycloak is accessed locally via port-forwarding:
+
+http://localhost:8080
+
+User login testing is performed through the realm interface:
+
+http://localhost:8080/realms/group7/account
+
+---
+
+## Successful Login
+
+Test:
+
+- login with valid credentials (e.g., `nargiza`)
+
+Result:
+
+- user is successfully authenticated
+- access to account page is granted
+
+---
+
+## Failed Login
+
+Test:
+
+- login with incorrect password
+
+Result:
+
+- authentication is rejected
+- access is denied
+
+---
+
+## Multiple Users
+
+Test:
+
+- login with different users (`zhanetta`, `altynai`)
+
+Result:
+
+- each user can log in independently
+- sessions are handled correctly
+
+---
+
+## Role Verification
+
+Test:
+
+- verify assigned roles for each user in Keycloak
+
+Result:
+
+- roles (`admin`, `user`) are correctly assigned
+- users are mapped to expected roles
+
+---
+
+## Validation Results
+
+The authentication system behaves as expected:
+
+- valid users can log in
+- invalid credentials are rejected
+- multiple users are supported
+- role configuration is correctly applied
+
+---
+
+## Summary (Week 4)
+
+Keycloak authentication was successfully validated.
+
+The system correctly handles user authentication, rejects invalid login attempts, and supports multiple users with assigned roles. This confirms that the authentication layer is functional and ready for integration.
