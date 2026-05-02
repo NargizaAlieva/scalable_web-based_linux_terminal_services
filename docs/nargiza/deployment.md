@@ -133,3 +133,53 @@ In Week 2, PostgreSQL was successfully deployed and integrated into the Kubernet
 This establishes a stable and functional database layer, ready for integration with authentication and backend components in the following phases.
 
 ---
+
+# Keycloak Deployment and Implementation (Week 4)
+
+## Deployment Configuration
+
+Keycloak was deployed using a Kubernetes Deployment with the following configuration:
+
+- **Image:** `quay.io/keycloak/keycloak:26.0`
+- **Replicas:** `1`
+- **Container Port:** `8080`
+- **Mode:** development mode (`start-dev`)
+
+Sensitive configuration values such as admin credentials and database access are provided via Kubernetes Secrets.
+
+---
+
+## Database Integration
+
+Keycloak is configured to use PostgreSQL as its external database.
+
+The connection is established using:
+
+- **Host:** `postgres-service.db.svc.cluster.local`
+- **Database:** `postgres_db`
+- **Credentials:** provided via Secret
+
+This enables persistent storage of authentication data, including users, roles, and sessions.
+
+---
+
+## Service Configuration
+
+A Kubernetes Service is created to expose Keycloak internally:
+
+- **Name:** `keycloak-service`
+- **Type:** `ClusterIP`
+- **Port:** `8080`
+
+The service provides a stable internal endpoint:
+`keycloak-service.auth.svc.cluster.local`
+
+This allows other components in the cluster to communicate with Keycloak using DNS-based service discovery.
+
+---
+
+## Summary (Week 4)
+
+In Week 4, Keycloak was successfully deployed and integrated with PostgreSQL.
+
+The authentication service is operational and accessible within the cluster, providing a centralized identity provider for the system.
