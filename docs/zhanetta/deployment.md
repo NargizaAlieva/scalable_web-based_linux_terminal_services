@@ -68,3 +68,70 @@ Check if the desktop backend is running:
 ```bash
 kubectl get pods -n backend
 kubectl get services -n backend
+```
+
+---
+
+## Image Build
+
+Before deploying the desktop backend, the Docker image must be built locally.
+
+Command:
+```bash
+docker build -t desktop:latest backend/desktop/
+```
+
+For a kind cluster, the image must be loaded into the cluster:
+
+Command:
+```bash
+kind load docker-image desktop:latest --name group7-cluster
+```
+
+---
+
+## Guacamole Integration
+
+The desktop backend is exposed internally through the Kubernetes service `desktop-service`.
+
+Guacamole connects to the desktop backend using the RDP protocol.
+
+Connection parameters:
+
+- Protocol: RDP
+- Hostname: desktop-service
+- Port: 3389
+- Username: desktopuser
+
+If Guacamole runs outside the `backend` namespace, the full internal DNS name can be used:
+
+desktop-service.backend.svc.cluster.local
+
+Connection flow:
+
+Browser → Ingress → Guacamole → guacd → desktop-service → Desktop container
+
+---
+
+## Internal Connectivity Check
+
+The RDP port can be tested from inside the cluster using a temporary BusyBox pod.
+
+Command:
+```bash
+kubectl run rdp-test --image=busybox -n backend -it --rm -- sh
+```
+
+Inside the container:
+
+nc -zv desktop-service 3389
+
+Expected result:
+
+desktop-service (...) 3389 open
+
+---
+
+After deployment, the desktop backend runs as a Kubernetes-managed container in the `backend` namespace.
+
+It is reachable internally through `desktop-service` on port 3389 and can be used by Guacamole for browser-based desktop access.

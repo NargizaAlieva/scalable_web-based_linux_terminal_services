@@ -11,7 +11,8 @@ spec:
   selector:
     app: desktop
   ports:
-    - protocol: TCP
+    - name: rdp
+      protocol: TCP
       port: 3389
       targetPort: 3389
   type: ClusterIP
