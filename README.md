@@ -75,9 +75,20 @@ kubectl create namespace db
 kubectl apply -f k8s/db/postgres/
 kubectl get pods -n db
 
-# execute database schema
+# execute database schema (Linux/macOS)
 # replace <postgres-pod> with the actual pod name from kubectl get pods -n db
 kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db < k8s/db/postgres/init.sql
+
+# execute database schema (PowerShell)
+Get-Content .\k8s\db\postgres\init.sql | kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db
+
+# deploy Keycloak
+kubectl apply -f k8s/auth/keycloak/
+kubectl get pods -n auth
+kubectl get svc -n auth
+
+# access Keycloak locally
+kubectl port-forward -n auth svc/keycloak-service 8080:8080
 ```
 
 ---
