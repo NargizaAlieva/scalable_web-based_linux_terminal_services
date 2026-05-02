@@ -102,3 +102,49 @@ PostgreSQL is fully operational, and the database schema has been initialized an
 
 This setup provides the foundation for integrating authentication and ensuring persistent data storage in later stages.
 
+---
+
+# Keycloak Setup (Week 4)
+
+## Deploy Keycloak
+
+Apply Kubernetes configuration:
+
+```bash
+kubectl apply -f k8s/auth/keycloak/
+```
+
+## Verify Deployment
+
+Check that the pod is running:
+
+```bash
+kubectl get pods -n auth
+```
+
+Check that the service is created:
+
+```bash
+kubectl get pods -n auth
+```
+
+---
+
+## Access Keycloak
+
+Use port-forwarding:
+
+```bash
+kubectl port-forward -n auth svc/keycloak-service 8080:8080
+```
+
+Open in browser: http://localhost:8080
+
+---
+
+## Admin Login
+
+Login to Keycloak Admin Console:
+
+Username: admin
+Password: admin123
