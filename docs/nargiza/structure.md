@@ -210,3 +210,93 @@ In Week 3, the database schema was implemented and documented.
 The data model defines tables, relationships, and constraints, ensuring data consistency and usability.
 
 This establishes a functional persistence layer for the system.
+
+---
+
+# Authentication Structure (Week 4)
+
+## Overview
+
+This section describes the authentication structure configured with Keycloak.
+
+Keycloak acts as the centralized identity provider for the system. It manages users, roles, and authentication sessions.
+
+---
+
+## Realm
+
+A dedicated realm was created:
+
+- `group7`
+
+The realm separates project-specific users and roles from the default Keycloak `master` realm.
+
+---
+
+## Roles
+
+The following basic roles were configured:
+
+- `admin`
+- `user`
+
+The `admin` role represents users with administrative privileges.  
+The `user` role represents standard users.
+
+---
+
+## Users
+
+The following users were created for validation:
+
+- `nargiza`
+- `zhanetta`
+- `altynai`
+- `faby`
+- `mounir`
+
+Each user has login credentials configured in Keycloak.
+
+---
+
+## Role Assignment
+
+The users were assigned roles as follows:
+
+- `nargiza` → `admin`
+- `zhanetta` → `admin`
+- `altynai` → `user`
+- `faby` → `user`
+- `mounir` → `admin`
+
+This provides a basic role model for future authorization and integration with other system components.
+
+---
+
+## Authentication Flow
+
+The high-level authentication flow is:
+
+User → Keycloak → authenticated session/token
+
+Keycloak verifies user credentials and creates an authenticated session after successful login.
+
+Other services can later use this authentication result to verify the user identity without handling user passwords directly.
+
+---
+
+## Authentication vs Authorization
+
+Authentication verifies who the user is.
+
+Authorization defines what the authenticated user is allowed to access.
+
+In this project, Keycloak provides the foundation for both concepts by managing users, roles, and sessions.
+
+---
+
+## Summary (Week 4)
+
+In Week 4, the authentication structure was configured using Keycloak.
+
+A project-specific realm, basic roles, and multiple users were created. This prepares the system for centralized authentication and later integration with Guacamole.
