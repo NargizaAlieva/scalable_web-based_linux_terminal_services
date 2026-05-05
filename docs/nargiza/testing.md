@@ -303,3 +303,112 @@ The authentication system behaves as expected:
 Keycloak authentication was successfully validated.
 
 The system correctly handles user authentication, rejects invalid login attempts, and supports multiple users with assigned roles. This confirms that the authentication layer is functional and ready for integration.
+
+---
+
+---
+
+# Authentication Integration Testing (Week 5)
+
+## Overview
+
+This section validates the integration between Keycloak and Guacamole using OpenID Connect (OIDC).
+
+The goal is to ensure that authentication is fully delegated to Keycloak and that only authenticated users can access the system.
+
+---
+
+## Test Environment
+
+Guacamole and Keycloak were accessed locally using port-forwarding:
+
+- Guacamole: http://localhost:8081/guacamole/
+- Keycloak: http://localhost:8080
+
+---
+
+## Authentication Flow Test
+
+Test:
+
+- Access Guacamole in browser
+
+Result:
+
+- user is automatically redirected to Keycloak login page
+
+---
+
+## Successful Login
+
+Test:
+
+- login with valid user (e.g., `nargiza`)
+
+Result:
+
+- authentication successful
+- user redirected back to Guacamole
+- access granted without local login
+
+---
+
+## Multiple Users
+
+Test:
+
+- login with different users (`altynai`, `zhanetta`)
+
+Result:
+
+- each user can log in independently
+- sessions are handled separately
+- no conflicts between user sessions
+
+---
+
+## Failed Login
+
+Test:
+
+- login with incorrect credentials
+
+Result:
+
+- authentication is rejected by Keycloak
+- access to Guacamole is denied
+
+---
+
+## Access Control Verification
+
+Test:
+
+- attempt to access Guacamole without authentication
+
+Result:
+
+- access is not possible
+- user is redirected to Keycloak login
+
+---
+
+## Validation Results
+
+The integration confirms that:
+
+- authentication is fully handled by Keycloak
+- Guacamole does not store user credentials
+- only authenticated users can access the system
+- multi-user login is supported
+- session handling works correctly
+
+---
+
+## Summary (Week 5)
+
+In Week 5, the integration between Keycloak and Guacamole was successfully validated.
+
+The system now enforces centralized authentication and ensures secure access control across all users.
+
+This confirms that the authentication layer is fully functional within the distributed system.
