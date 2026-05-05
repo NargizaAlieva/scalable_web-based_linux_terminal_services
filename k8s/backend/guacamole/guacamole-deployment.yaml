@@ -31,6 +31,39 @@ spec:
               value: "4822"
             - name: GUACAMOLE_HOME
               value: /etc/guacamole
+
+            # -------- Enable OpenID (Keycloak) --------
+            - name: OPENID_ENABLED
+              value: "true"
+
+            - name: OPENID_CLIENT_ID
+              value: "guacamole"
+
+            - name: OPENID_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: guacamole-oidc-secret
+                  key: OPENID_CLIENT_SECRET
+
+            - name: OPENID_AUTHORIZATION_ENDPOINT
+              value: "http://localhost:8080/realms/group7/protocol/openid-connect/auth"
+
+            - name: OPENID_JWKS_ENDPOINT
+              value: "http://keycloak-service.auth.svc.cluster.local:8080/realms/group7/protocol/openid-connect/certs"
+
+            - name: OPENID_ISSUER
+              value: "http://localhost:8080/realms/group7"
+
+            - name: OPENID_REDIRECT_URI
+              value: "http://localhost:8081/guacamole/"
+
+            - name: OPENID_USERNAME_CLAIM_TYPE
+              value: "preferred_username"
+
+            # -------- Force OIDC login --------
+            - name: EXTENSION_PRIORITY
+              value: "*,openid"
+
           volumeMounts:
             - name: guacamole-config
               mountPath: /etc/guacamole/user-mapping.xml
