@@ -148,3 +148,84 @@ Login to Keycloak Admin Console:
 
 Username: admin
 Password: admin123
+
+---
+
+# Keycloak–Guacamole Setup (Week 5)
+
+## Create Keycloak Client
+
+In the Keycloak Admin Console:
+
+1. Open the `group7` realm
+2. Go to **Clients → Create Client**
+3. Set:
+
+- Client ID: `guacamole`
+- Client Type: OpenID Connect
+- Authentication Flow: Standard Flow
+
+4. Configure:
+
+- Valid Redirect URI: `http://localhost:8081/guacamole/*`
+- Web Origin: `http://localhost:8081`
+
+5. Save the client and copy the **Client Secret**
+
+---
+
+
+## Configure Kubernetes Secret
+
+Create a Secret to store the client secret:
+
+```bash
+kubectl create secret generic guacamole-oidc-secret \
+  --from-literal=OPENID_CLIENT_SECRET=<your-client-secret> \
+  -n backend
+```
+
+This ensures sensitive data is not stored in plain text.
+
+---
+
+## Deploy Guacamole with OIDC
+
+Apply Guacamole configuration:
+
+```bash
+kubectl apply -f k8s/backend/guacamole/
+```
+
+```bash
+kubectl get pods -n backend
+```
+
+---
+
+## Port Forwarding
+
+Start port-forwarding for both services:
+
+```bash
+kubectl port-forward -n auth svc/keycloak-service 8080:8080
+```
+
+```bash
+kubectl port-forward -n backend svc/guacamole-service 8081:8080
+```
+
+---
+
+## Access Guacamole
+
+Open in browser: http://localhost:8081/guacamole/
+
+You will be redirected to Keycloak for login.
+
+---
+
+## Verification
+- Login using a Keycloak user (e.g., nargiza)
+- After login, you should be redirected back to Guacamole
+- Verify that login succeeds without using local credentials
