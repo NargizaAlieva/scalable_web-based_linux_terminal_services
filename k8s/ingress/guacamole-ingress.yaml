@@ -5,6 +5,10 @@ metadata:
   namespace: backend
 spec:
   ingressClassName: nginx
+  tls:
+  - hosts:
+    - hello.local
+    secretName: hello-tls
   rules:
   - host: hello.local
     http:
