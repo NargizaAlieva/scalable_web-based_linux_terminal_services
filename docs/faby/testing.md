@@ -117,3 +117,59 @@ Accessing `http://localhost` returned **404 Not Found**, which is expected becau
 - ✅ ingress.yaml applied
 - ✅ backend service reachable
 - ✅ routing works
+
+
+
+
+
+
+# Week 4 – Guacamole Browser Access Test
+
+## Objective
+The goal of the test was to verify that the Guacamole web interface is reachable through the NGINX Ingress Controller.
+
+## Verification Commands
+The following commands were used:
+
+kubectl get pods -n backend
+kubectl get svc -n backend
+kubectl get ingress -A
+
+## Direct Service Test
+Before testing ingress access, the Guacamole service was tested using port-forwarding:
+
+kubectl port-forward svc/guacamole 8090:8080 -n backend
+
+The browser was opened at:
+
+http://localhost:8090/guacamole
+
+Result:
+The Guacamole login page was displayed.
+
+## Ingress Browser Test
+The Guacamole route was tested in the browser using:
+
+http://hello.local/guacamole
+
+Result:
+The Guacamole login page was successfully displayed.
+
+## Login Test
+A login attempt was performed using the credentials provided by the Guacamole layer documentation:
+
+username: guacuser
+password: guacpass
+
+Result:
+The login failed because no ConfigMap or `user-mapping.xml` file was available in the repository under `k8s/backend/guacamole/`.
+
+## Interpretation
+The ingress route works correctly because the Guacamole login page is reachable through the browser.
+
+The login configuration depends on the Guacamole layer and requires the user mapping configuration to be provided by the responsible team member.
+
+## Deliverables – Week 4
+- ✅ Browser access to Guacamole works
+- ✅ Ingress route `/guacamole` works
+- ⚠️ Login configuration pending from Guacamole layer

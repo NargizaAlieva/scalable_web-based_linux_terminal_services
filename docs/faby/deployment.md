@@ -133,3 +133,44 @@ After correcting the node placement, the routing worked successfully.
 
 ## Week 3 Summary
 During Week 3, the ingress resources were created and applied successfully. The routing configuration using `hello.local` and `hello-service` worked correctly, and the NGINX Ingress Controller forwarded requests to the backend application as expected.
+
+
+
+
+
+
+
+# Week 4 – Guacamole Ingress Route
+
+## Objective
+The goal of Week 4 was to connect the Guacamole web application to the external ingress route.
+
+## Service Information
+The Guacamole web application is deployed in the `backend` namespace.
+
+Service used:
+- service name: guacamole
+- port: 8080
+- namespace: backend
+
+## Ingress Configuration
+An ingress route was created for:
+
+http://hello.local/guacamole
+
+The route forwards browser requests to the internal Kubernetes service:
+
+guacamole:8080
+
+## Issue and Fix
+The first configuration returned `503 Service Temporarily Unavailable` because the ingress was created in the wrong namespace.
+
+The issue was fixed by creating the Guacamole ingress in the `backend` namespace, where the Guacamole service is located.
+
+## Result
+The Guacamole login page was successfully displayed in the browser.
+
+## Deliverables – Week 4
+- ✅ Guacamole route `/guacamole` configured
+- ✅ External browser access enabled
+- ✅ Browser access works
