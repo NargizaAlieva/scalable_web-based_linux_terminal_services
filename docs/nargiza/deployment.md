@@ -183,3 +183,90 @@ This allows other components in the cluster to communicate with Keycloak using D
 In Week 4, Keycloak was successfully deployed and integrated with PostgreSQL.
 
 The authentication service is operational and accessible within the cluster, providing a centralized identity provider for the system.
+
+---
+
+# Keycloak–Guacamole Integration (Week 5)
+
+## Overview
+
+In Week 5, the authentication layer was integrated with the Guacamole system using **OpenID Connect (OIDC)**.
+
+The goal of this integration is to enable **centralized authentication**, where all users authenticate through Keycloak instead of using local credentials within Guacamole.
+
+---
+
+## Keycloak Client Configuration
+
+To allow communication between Guacamole and Keycloak, a client named `guacamole` was created in Keycloak.
+
+This client represents Guacamole as an application within the Keycloak identity system.
+
+The client is configured with:
+
+- Valid Redirect URI: `http://localhost:8081/guacamole/*`
+- Web Origin: `http://localhost:8081`
+- Authentication Flow: OpenID Connect (standard flow)
+
+This ensures that users are redirected back to Guacamole after successful authentication.
+
+---
+
+## Guacamole Configuration
+
+The Guacamole deployment was extended with OpenID configuration parameters:
+
+- `OPENID_ENABLED` — enables OIDC authentication
+- `OPENID_CLIENT_ID` — identifies the Guacamole client
+- `OPENID_CLIENT_SECRET` — used for secure communication
+- `OPENID_AUTHORIZATION_ENDPOINT` — handles login requests
+- `OPENID_JWKS_ENDPOINT` — used for token validation
+- `OPENID_ISSUER` — defines the identity provider
+- `OPENID_REDIRECT_URI` — defines the return URL after login
+- `OPENID_USERNAME_CLAIM_TYPE` — maps the username from the token
+
+During development:
+- Browser communication uses `localhost`
+- Internal communication uses Kubernetes DNS
+
+---
+
+## Authentication Flow
+
+The authentication process follows this sequence:
+
+`User → Guacamole → Keycloak → Token → Guacamole`
+
+1. The user accesses Guacamole via browser
+2. Guacamole redirects the user to Keycloak
+3. The user enters credentials
+4. Keycloak authenticates the user
+5. A token is returned to Guacamole
+6. Guacamole validates the token and grants access
+
+---
+
+## Validation
+
+The integration was tested with multiple users:
+
+- User **nargiza** successfully logged in via Keycloak
+- User **altynai** successfully logged in independently
+- Invalid login attempts are rejected
+- Sessions are handled separately per user
+
+### Result
+
+- Only authenticated users can access the system
+- Centralized authentication works correctly
+- Multi-user login is supported
+
+---
+
+## Summary (Week 5)
+
+In Week 5, Keycloak was successfully integrated with Guacamole using OpenID Connect.
+
+This enables centralized authentication across the system and removes the need for local user management in Guacamole.
+
+The system now supports secure multi-user access and provides a scalable authentication solution for the platform.
