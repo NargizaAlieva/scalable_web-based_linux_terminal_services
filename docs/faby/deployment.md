@@ -174,3 +174,37 @@ The Guacamole login page was successfully displayed in the browser.
 - ✅ Guacamole route `/guacamole` configured
 - ✅ External browser access enabled
 - ✅ Browser access works
+
+
+
+
+
+
+
+
+# Week 5 – HTTPS Configuration
+
+## Objective
+Enable secure HTTPS access using TLS.
+
+## TLS Setup
+A self-signed TLS certificate was generated and stored as a Kubernetes secret.
+
+## Ingress Configuration
+TLS was enabled in the ingress using:
+
+- host: hello.local
+- secret: hello-tls
+
+## Result
+The application is accessible via:
+
+https://hello.local/guacamole
+
+## Note
+A browser warning appears because a self-signed certificate is used.
+
+## Deliverables – Week 5
+- ✅ TLS configured
+- ✅ HTTPS enabled
+- ✅ Secure access works

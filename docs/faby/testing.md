@@ -173,3 +173,36 @@ The login configuration depends on the Guacamole layer and requires the user map
 - ✅ Browser access to Guacamole works
 - ✅ Ingress route `/guacamole` works
 - ⚠️ Login configuration pending from Guacamole layer
+
+
+
+
+
+
+
+# Week 5 – HTTPS Test
+
+## Objective
+Verify HTTPS access via TLS.
+
+## Steps
+- Created TLS certificate
+- Created Kubernetes secret
+- Updated ingress with TLS
+
+## Test
+Accessed:
+
+https://hello.local/guacamole
+
+## Result
+- Guacamole page displayed
+- HTTPS active
+- Browser warning (expected)
+
+## Interpretation
+TLS is correctly configured and secures communication.
+
+## Deliverables – Week 5
+- ✅ HTTPS works
+- ✅ TLS active
