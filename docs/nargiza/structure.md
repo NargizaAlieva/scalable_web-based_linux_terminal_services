@@ -300,3 +300,72 @@ In this project, Keycloak provides the foundation for both concepts by managing 
 In Week 4, the authentication structure was configured using Keycloak.
 
 A project-specific realm, basic roles, and multiple users were created. This prepares the system for centralized authentication and later integration with Guacamole.
+
+---
+
+# Authentication Integration Structure (Week 5)
+
+## Overview
+
+In Week 5, the authentication structure was extended by integrating Keycloak with the Guacamole layer using OpenID Connect (OIDC).
+
+This enables centralized authentication across the system and removes the need for local user management within Guacamole.
+
+---
+
+## Updated Authentication Flow
+
+The authentication flow is extended as follows:
+
+`User → Guacamole → Keycloak → Token → Guacamole → Desktop`
+
+1. The user accesses Guacamole
+2. Guacamole redirects the user to Keycloak
+3. Keycloak authenticates the user
+4. A token is returned to Guacamole
+5. Guacamole validates the token
+6. The user gains access to the system
+
+---
+
+## Role of Components
+
+### Keycloak
+
+- Acts as centralized identity provider
+- Manages users, roles, and authentication sessions
+- Issues authentication tokens
+
+### Guacamole
+
+- Delegates authentication to Keycloak
+- Does not store user credentials locally
+- Uses authentication result to grant access
+
+---
+
+## Centralized Authentication Concept
+
+Authentication is handled by a single component (Keycloak) instead of being distributed across multiple services.
+
+This provides:
+
+- improved security (no password duplication)
+- simplified user management
+- consistent authentication across the system
+
+---
+
+## Interaction with Other Components
+
+- Guacamole relies on Keycloak for authentication
+- Backend services trust the authenticated session
+- PostgreSQL stores identity-related data through Keycloak
+
+---
+
+## Summary (Week 5)
+
+In Week 5, the authentication structure was extended to support centralized authentication using Keycloak and OpenID Connect.
+
+The system now separates authentication from application logic, improving scalability, maintainability, and security.
