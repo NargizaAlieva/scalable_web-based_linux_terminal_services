@@ -371,4 +371,115 @@ All integration tests were performed using Kubernetes Services and internal DNS 
 
 ---
 
+## Additional Manual Setup Requirements
+
+During the clean redeployment validation, additional setup dependencies were identified.
+
+### Gucamole OIDC Secret
+
+The Guacamole deployment requires a manually created Kubernetes Secret:
+
+```bash
+
+
+```
+
+Without this Secret, the Guacamole pod enters:
+```
+CreateContainerConfigError
+```
+
+This Secret is required for the Keycloak OpenID Connect integration.
+
+---
+
+## Clean Redeployment Test
+
+A full clean redeployment test was performed to validate that the entire platform can be recreated from the GitLab repository.
+
+The following resources were removed:
+
+- Deployments
+- Services
+- ConfigMaps
+- Secrets
+
+The platform was then redeployed using:
+
+```bash
+kubectl apply -R -f k8s/
+``` 
+
+---
+
+## Redeployment Results
+
+### Successful Validations
+
+The following components worked correctly after redeployment:
+
+- PostgreSQL deployment
+- Kubernetes DNS
+- Cross-namespace communication
+- Service endpoint creation
+- Backend service networking
+- Ingress deployment
+
+---
+
+### PostgreSQL Connectivity Validation
+
+Database connectivity from the auth namespace was validated using a temporary PostgreSQL client container.
+
+Connection to:
+```
+postgres-service.db.svc.cluster.local
+```
+
+was successful.
+
+---
+
+### Identified Integration Issues
+
+#### Missing OIDC Secret
+
+The Guacamole deployment failed initially because the required Kubernetes Secret:
+
+```
+guacamole-oidc-secret
+```
+
+was not recreated automatically after cleanup.
+
+The issue was resolved after manually recreating the Secret.
+
+---
+
+#### Keycloak Runtime Crash
+
+The Keycloak deployment failed after redeployment.
+
+Container logs showed a Java Runtime SIGILL crash:
+
+```
+SIGILL (0x4)
+```
+
+The issue appears to be related to JVM/runtime compatibility inside the Keycloak container image rather than Kubernetes networking or database connectivity.
+
+---
+
+## Conclusion 
+
+The clean redeployment test confirmed that:
+
+- Kubernetes networking functions correctly 
+- DNS-based service discovery works
+- Database communication works across namespaces
+- The platform can mostly be recreated from GitLab manifests
+
+The test also identified missing manual setup dependencies and a Keycloak runtime compatibility issue requiring furhter investigation.
+
+---
 

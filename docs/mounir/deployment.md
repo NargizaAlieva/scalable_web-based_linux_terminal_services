@@ -356,3 +356,21 @@ The following communication paths were successfully validated:
 * Validate endpoints after deployments
 
 ---
+
+## Full Redeployment Validation
+
+A complete redeployment test was performed after removing all project deployments, services, ConfigMaps and Secrets from the cluster namespaces.
+
+The entire Kubernetes platform was redeployed from the GitLab repository structure using recursive `kubectl apply` commands.
+
+Deployment order:
+
+1. Database services
+2. Authentication services
+3. Backend services
+4. Ingress services
+
+The validated that the cluster configuration is reproducible and deployable from version-controlled Kubernetes manifests.
+
+---
+
