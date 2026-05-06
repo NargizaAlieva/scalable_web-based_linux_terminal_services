@@ -282,3 +282,93 @@ This allows testing horizontal scaling and pod distribution
 
 ---
 
+# Week 5 - Integration & Network Setup
+
+## Objective
+The objective of Week 5 was to support the integration of all Kubernetes services and validate internal communication between namespaces and services.
+
+---
+
+## Integration Environment
+The following namespace were used during integration testing:
+
+* backend
+* auth
+* db
+* ingress
+
+The cluster already contained:
+
+* Guacamole frontend
+* guacd backend service
+* PostgresSQL database
+* Authentication service
+* Desktop backend containers
+* Ingress services
+
+---
+
+## Debugging Tools
+
+Temporary debugging containers were used to test DNS resolution and service connectivity.
+
+### BusyBox Debug Pod
+```bash
+kubectl run debug-client \
+  --image=busybox:1.36 \
+  -it --rm \
+  --restart=Never \
+  -n backend -- sh
+```
+
+### Curl Debug Pod
+```bash
+kubectl run debug-client \
+  --image=curlimages/curl \
+  -it --rm \
+  --restart=Never \
+  -n backend -- sh
+```
+
+---
+
+## DNS-Based Service Discovery
+
+The Kubernetes DNS system was validated using:
+
+```bash
+nslookup <service-name>
+```
+
+Cross-namespace communication was tested using:
+```bash
+<service>.<namespace>.svc.cluster.local
+```
+
+Example:
+```bash
+postgres-service.db.svc.cluster.local
+```
+
+---
+
+## Networking Validation
+
+The following networking areas were validated:
+
+* Kubernetes DNS resolution
+* Cross-namespace communication
+* Service endpoint configuration
+* HTTP connectivity
+* TCP connectivity
+* Pod-to-service communication
+
+---
+
+## Notes
+
+All integration tests were performed using Kubernetes Services and internal DNS names instead of fixed IP addresses.
+
+---
+
+

@@ -393,4 +393,152 @@ The cluster is stable and ready for further integration.
 
 ---
 
+# Week 5 - Integration & Networking Testing
+
+## Objective
+
+Validate internal service communication and troubleshoot Kubernetes networking issues.
+
+---
+
+## DNS Resolution Test
+
+### Guacamole Service
+
+```bash
+nslookup guacamole
+```
+
+Result: 
+```
+guacamole.backend.svc.cluster.local
+```
+
+DNS resolution successful.
+
+---
+
+### PostgreSQL Service
+
+```bash
+nslookup postgres-service.db.svc.cluster.local
+```
+
+Result:
+```
+postgres-services.db.svc.cluster.local
+```
+
+Cross-namespace DNS resolution successful.
+
+---
+
+### Authentication Service
+
+```bash
+nslookup test-auth-service.auth.svc.cluster.local
+```
+
+Result:
+```
+test-auth-service.auth.svc.cluster.local
+```
+
+Authentication service reachable.
+
+---
+
+## HTTP Connectivity Test
+
+### Guacamole Frontend
+
+```bash
+curl -I http://guacamole:8080/guacamole/
+```
+
+Result:
+```
+HTTP/1.1 200
+```
+
+The Guacamole frontend responded successfully.
+
+---
+
+### Authentication Service
+```bash
+curl -I http://test-auth-service.auth.svc.cluster.local
+```
+
+Result:
+```
+HTTP/1.1 200 OK
+```
+
+Authentication service reachable through Kubernetes DNS.
+
+---
+
+## TCP Connectivity Test
+
+### PostgreSQL Database
+
+```bash
+nc -vz postgres-service.db.svc.cluster.local 5432
+```
+
+Result:
+```
+open
+```
+
+PostgreSQL TCP port reachable.
+
+---
+
+## Endpoint Validation
+
+```bash
+kubectl get endpoints -A
+```
+
+Result:
+* All major services contained active endpoints
+* No missing endpoint mappings detected
+
+---
+
+## Log Validation
+
+The following logs were reviewed:
+```bash
+kubectl logs deployment/guacamole -n backend
+kubectl logs deployment/guacd -n backend
+kubectl logs deployment/postgres-deployment -n db
+kubectl logs deployment/test-auth -n auth
+```
+
+Result:
+
+* No critical runtime errors detected
+* Services started successfully
+
+---
+
+## Conclusion
+
+The Week 5 integration tests confirmed:
+
+* Kubernetes DNS works correctly
+* Cross-namespace communication works
+* Services communicate successfully 
+* HTTP and TCP connectivity function correctly
+* Core backend services are operational
+
+The cluster integration is stable and ready for high-availability validation in Week 6.
+
+---
+ 
+
+The
 

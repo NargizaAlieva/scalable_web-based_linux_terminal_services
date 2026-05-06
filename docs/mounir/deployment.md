@@ -263,3 +263,96 @@ This ensures high availability and system stability.
 
 ---
 
+# Week 5 - Service Integration & Deployment Validation
+
+## Objective
+Validate that all deployed services communicate correctly within the Kubernetes cluster.
+
+---
+
+## Verified Services
+
+The following services were validated during integration testing:
+
+| Namespace | Service |
+| :--- | :--- |
+| backend | guacamole |
+| backend | guacd |
+| backend | desktop-service |
+| auth | test-auth-service |
+| db | postgres-service |
+| ingress | hello-app-service |
+
+---
+
+## Service Discovery
+
+Services communicate through Kubernetes DNS.
+
+### Internal DNS Format
+
+```
+<service-name>.<namespace>.svc.cluster.local
+```
+
+Examples:
+
+```
+guacamole.backend.svc.cluster.local
+postgres-service.db.svc.cluster.local
+test-auth-service.auth.svc.cluster.local
+```
+
+---
+
+## Endpoint Validation
+
+Service endpoints were verified using:
+
+```bash 
+kubectl get endpoints -A
+```
+
+All critical services successfully resolved to active pod endpoints.
+
+---
+
+## Label and Selector Validation
+
+Service selectors and pod labels were validated to ensure proper routing.
+
+Example:
+
+```yaml
+selector:
+    app: guacamole
+```
+
+Matching pod label:
+
+```yaml
+labels:
+    app: guacamole
+```
+
+---
+
+## Integration Validation
+
+The following communication paths were successfully validated:
+
+* backend -> auth
+* backend -> db
+* frontend -> guacamole
+* guacamole -> guacd
+
+---
+
+## Best Practices
+
+* Use Kubernetes Services instead of pod IPs
+* Use DNS-based service discovery
+* Keep labels and selectors consistend
+* Validate endpoints after deployments
+
+---
