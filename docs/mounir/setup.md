@@ -397,3 +397,20 @@ This Secret is required for the Keycloak OpenID Connect integration.
 
 ---
 
+## Missing Realm Import
+
+After the clean redeployment, the expected Keycloak realm:
+```
+group7
+```
+
+was not available.
+
+No realm export/import configuration file was found under:
+```
+k8s/auth/
+```
+
+This means the Keycloak authentication configuration is currently not fully reproducible from GitLab manifests and requires manual recreation or future realm export integration.
+
+---

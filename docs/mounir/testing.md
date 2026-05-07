@@ -564,12 +564,13 @@ kubectl apply -R -f k8s/
 
 The following components worked correctly after redeployment:
 
-- PostgreSQL deployment
-- Kubernetes DNS
+- PostgreSQL connectivity
+- Kubernetes DNS resolution
 - Cross-namespace communication
 - Service endpoint creation
-- Backend service networking
-- Ingress deployment
+- Internal HTTP communication
+- Keycloak deployment startup
+- Kubernetes ingress deployment
 
 ---
 
@@ -583,6 +584,14 @@ postgres-service.db.svc.cluster.local
 ```
 
 was successful.
+
+---
+
+## Keycloak Validation
+
+The Keycloak deployment initially required extended startup time after the clean redeployment.
+
+After increasing the resource allocation and allowing sufficient initialization time, the Keycloak service started successfully and became reachable through browser-based access using Kubernetes port forwarding.
 
 ---
 
@@ -602,17 +611,19 @@ The issue was resolved after manually recreating the Secret.
 
 ---
 
-#### Keycloak Runtime Crash
+### Missing Realm Configuration
 
-The Keycloak deployment failed after redeployment.
-
-Container logs showed a Java Runtime SIGILL crash:
+After the clean redeployment, the expected Keycloak realm:
 
 ```
-SIGILL (0x4)
+group7
 ```
 
-The issue appears to be related to JVM/runtime compatibility inside the Keycloak container image rather than Kubernetes networking or database connectivity.
+was not available
+
+No Keycloak realm import/export configuration file was found inside the repository structure.
+
+This indicates that the Keycloak authentication configuration is currently only partially reproducible from GitLab manifests.
 
 ---
 
@@ -621,11 +632,12 @@ The issue appears to be related to JVM/runtime compatibility inside the Keycloak
 The clean redeployment test confirmed that:
 
 - Kubernetes networking functions correctly 
-- DNS-based service discovery works
-- Database communication works across namespaces
-- The platform can mostly be recreated from GitLab manifests
+- Service discovery works correctly
+- Cross-namespace communication works correctly 
+- PostgreSQL integration works correctly
+- Keycloak deployment can start successfully
 
-The test also identified missing manual setup dependencies and a Keycloak runtime compatibility issue requiring furhter investigation.
+The validation also identified missing authentication configuration dependencies that should be added to the repository for fully reproducible platform deployment.
 
 ---
 
