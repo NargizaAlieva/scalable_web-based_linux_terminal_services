@@ -77,7 +77,7 @@ The desktop backend is prepared for further integration with the Guacamole layer
 
 ---
 
-## Local RDP Connectivity Test (Week 3)
+## Week 3 - Local RDP Connectivity Test 
 
 Command:
 ```bash
@@ -138,7 +138,7 @@ Result:
 
 ---
 
-## Summary (Week 3)
+## Summary
 
 The desktop backend container was successfully validated locally.
 
@@ -151,7 +151,8 @@ The system supports:
 
 This confirms that the desktop backend layer is fully functional and ready for integration with the Guacamole layer.
 
-## Week 4 — Guacamole Integration Test
+---
+## Week 4 - Guacamole Integration Test
 
 ## Desktop Service Connectivity Test (Kubernetes)
 

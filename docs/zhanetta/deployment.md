@@ -135,3 +135,34 @@ desktop-service (...) 3389 open
 After deployment, the desktop backend runs as a Kubernetes-managed container in the `backend` namespace.
 
 It is reachable internally through `desktop-service` on port 3389 and can be used by Guacamole for browser-based desktop access.
+
+---
+
+## Scaling Capability
+
+The desktop backend supports horizontal scaling through Kubernetes Deployments.
+
+Scaling can be performed dynamically using:
+
+```bash
+kubectl scale deployment desktop-deployment --replicas=<count> -n backend
+```
+
+During validation, the backend was successfully scaled from:
+- 1 → 3 replicas
+- 3 → 5 replicas
+
+The Kubernetes service automatically updated backend endpoints and continued routing traffic correctly during scaling operations.
+
+---
+
+## Recovery Behavior
+
+Kubernetes automatically restores deleted desktop backend pods in order to maintain the desired replica count defined by the Deployment.
+
+During testing:
+- deleted pods were recreated automatically
+- backend services remained accessible
+- Guacamole desktop sessions remained functional after recovery operations
+
+This confirms stable runtime behavior and recovery capability of the backend layer.
