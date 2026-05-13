@@ -186,3 +186,45 @@ Result:
 - TCP port `3389` is reachable within the cluster.
 - The XFCE desktop environment is accessible through the browser.
 - End-to-end system integration is confirmed.
+
+---
+
+## Week 5 - Backend Scaling Validation 
+
+### Scaling to 3 Replicas
+
+Command:
+
+```bash
+kubectl scale deployment desktop-deployment --replicas=3 -n backend
+```
+
+Verification:
+
+```bash
+kubectl get pods -n backend -l app=desktop
+kubectl get endpoints desktop-service -n backend
+```
+
+Result:
+
+- desktop backend scaled successfully from 1 to 3 replicas
+- all desktop pods entered Running state
+- desktop-service remained accessible during scaling
+- Kubernetes service resolved multiple backend endpoints correctly
+- internal RDP communication on port 3389 remained functional
+
+---
+
+## Guacamole Accessibility Validation
+
+The desktop backend was successfully accessed through Apache Guacamole using a browser-based connection.
+
+Validation results:
+
+- Guacamole connection established successfully
+- XFCE desktop environment loaded correctly
+- browser-based desktop session was fully functional
+- desktop connection remained stable during runtime
+- integration between Guacamole and the desktop backend operated correctly
+
