@@ -228,3 +228,34 @@ Validation results:
 - desktop connection remained stable during runtime
 - integration between Guacamole and the desktop backend operated correctly
 
+---
+
+### Scaling to 5 Replicas
+
+Command:
+
+```bash
+kubectl scale deployment desktop-deployment --replicas=5 -n backend
+```
+
+Verification:
+
+```bash
+kubectl get pods -n backend -l app=desktop
+kubectl get endpoints desktop-service -n backend
+```
+
+Result:
+
+- desktop backend scaled successfully to 5 replicas
+- all desktop pods entered Running state
+- no restart loops or crash behavior were observed
+- desktop-service remained stable during scaling
+- Kubernetes service updated backend endpoints automatically
+- internal RDP communication remained functional during runtime
+
+Observations:
+
+- pod startup behavior remained stable during scaling
+- Kubernetes handled replica creation automatically
+- backend runtime behavior remained responsive and consistent
