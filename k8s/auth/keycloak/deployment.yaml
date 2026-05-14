@@ -24,6 +24,7 @@ spec:
           image: quay.io/keycloak/keycloak:26.0
           args:
             - start-dev
+            - --import-realm
           ports:
             - containerPort: 8080
           env:
@@ -59,6 +60,12 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KC_DB_PASSWORD
+
+          volumeMounts:
+            - name: keycloak-realm
+              mountPath: /opt/keycloak/data/import/group7-realm.json
+              subPath: group7-realm.json
+
           resources:
             requests:
               cpu: "100m"
@@ -66,3 +73,8 @@ spec:
             limits:
               cpu: "500m"
               memory: "512Mi"
+
+      volumes:
+        - name: keycloak-realm
+          configMap:
+            name: keycloak-realm-config
