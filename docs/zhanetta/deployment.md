@@ -166,3 +166,33 @@ During testing:
 - Guacamole desktop sessions remained functional after recovery operations
 
 This confirms stable runtime behavior and recovery capability of the backend layer.
+
+---
+
+## Resource Configuration
+
+The desktop backend deployment defines CPU and memory requests and limits for each desktop container.
+
+Current resource configuration:
+
+```yaml
+requests:
+  cpu: "100m"
+  memory: "128Mi"
+limits:
+  cpu: "500m"
+  memory: "512Mi"
+```
+
+The configuration was verified using:
+
+```bash
+kubectl describe deployment desktop-deployment -n backend
+```
+
+Result:
+
+- resource requests and limits are applied to the desktop backend container
+- Kubernetes can schedule desktop pods based on defined minimum resource requirements
+- memory and CPU usage are limited per container
+- the desktop backend remains horizontally scalable with the configured resource limits
