@@ -77,7 +77,7 @@ The desktop backend is prepared for further integration with the Guacamole layer
 
 ---
 
-## Local RDP Connectivity Test (Week 3)
+## Week 3 - Local RDP Connectivity Test 
 
 Command:
 ```bash
@@ -138,7 +138,7 @@ Result:
 
 ---
 
-## Summary (Week 3)
+## Summary
 
 The desktop backend container was successfully validated locally.
 
@@ -151,7 +151,8 @@ The system supports:
 
 This confirms that the desktop backend layer is fully functional and ready for integration with the Guacamole layer.
 
-## Week 4 — Guacamole Integration Test
+---
+## Week 4 - Guacamole Integration Test
 
 ## Desktop Service Connectivity Test (Kubernetes)
 
@@ -186,3 +187,115 @@ Result:
 - TCP port `3389` is reachable within the cluster.
 - The XFCE desktop environment is accessible through the browser.
 - End-to-end system integration is confirmed.
+
+---
+
+## Week 5 - Backend Scaling Validation 
+
+### Scaling to 3 Replicas
+
+Command:
+
+```bash
+kubectl scale deployment desktop-deployment --replicas=3 -n backend
+```
+
+Verification:
+
+```bash
+kubectl get pods -n backend -l app=desktop
+kubectl get endpoints desktop-service -n backend
+```
+
+Result:
+
+- desktop backend scaled successfully from 1 to 3 replicas
+- all desktop pods entered Running state
+- desktop-service remained accessible during scaling
+- Kubernetes service resolved multiple backend endpoints correctly
+- internal RDP communication on port 3389 remained functional
+
+---
+
+## Guacamole Accessibility Validation
+
+The desktop backend was successfully accessed through Apache Guacamole using a browser-based connection.
+
+Validation results:
+
+- Guacamole connection established successfully
+- XFCE desktop environment loaded correctly
+- browser-based desktop session was fully functional
+- desktop connection remained stable during runtime
+- integration between Guacamole and the desktop backend operated correctly
+
+---
+
+### Scaling to 5 Replicas
+
+Command:
+
+```bash
+kubectl scale deployment desktop-deployment --replicas=5 -n backend
+```
+
+Verification:
+
+```bash
+kubectl get pods -n backend -l app=desktop
+kubectl get endpoints desktop-service -n backend
+```
+
+Result:
+
+- desktop backend scaled successfully to 5 replicas
+- all desktop pods entered Running state
+- no restart loops or crash behavior were observed
+- desktop-service remained stable during scaling
+- Kubernetes service updated backend endpoints automatically
+- internal RDP communication remained functional during runtime
+
+Observations:
+
+- pod startup behavior remained stable during scaling
+- Kubernetes handled replica creation automatically
+- backend runtime behavior remained responsive and consistent
+
+---
+
+## Pod Recovery Validation
+
+### Pod Deletion Test
+
+Command:
+
+```bash
+kubectl delete pod desktop-deployment-58785b9db9-frwhs -n backend
+```
+
+Verification:
+
+```bash
+kubectl get pods -n backend -l app=desktop
+```
+
+Result:
+
+- Kubernetes automatically recreated the deleted pod
+- deployment maintained the desired replica count
+- all desktop backend pods returned to Running state
+- backend service remained available after recovery
+- desktop accessibility through Guacamole remained functional
+
+Additional Validation:
+
+- desktop backend remained accessible through Guacamole after pod recovery
+- browser-based desktop session reconnected successfully
+- XFCE desktop environment loaded correctly after recovery
+- session stability was preserved during Kubernetes recovery operations
+
+Observations:
+
+- Kubernetes recovery behavior operated correctly
+- pod recreation occurred automatically without manual intervention
+- backend runtime stability remained consistent after pod recovery
