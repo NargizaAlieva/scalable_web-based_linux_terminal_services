@@ -314,3 +314,84 @@ In Week 5, Keycloak was successfully integrated with Guacamole using OpenID Conn
 This enables centralized authentication across the system and removes the need for local user management in Guacamole.
 
 The system now supports secure multi-user access and provides a scalable authentication solution for the platform.
+
+---
+
+# PostgreSQL Persistence with PVC (Week 6)
+
+## Overview
+
+In Week 6, persistent storage was configured for PostgreSQL using a Kubernetes Persistent Volume Claim (PVC).
+
+The goal of this step is to ensure that authentication data stored by Keycloak remains available even if the PostgreSQL pod is restarted or recreated.
+
+---
+
+## Persistent Volume Claim
+
+A Persistent Volume Claim was created for PostgreSQL:
+
+- **Name:** `postgres-pvc`
+- **Namespace:** `db`
+- **Access Mode:** `ReadWriteOnce`
+- **Requested Storage:** `1Gi`
+
+The PVC provides persistent storage that is independent from the lifecycle of the PostgreSQL pod.
+
+---
+
+## Deployment Integration
+
+The PostgreSQL deployment was updated to attach the PVC as a volume.
+
+The volume is mounted inside the container at:
+
+```text
+/var/lib/postgresql/data
+```
+
+The PGDATA environment variable is configured as:
+
+```text
+/var/lib/postgresql/data/pgdata
+```
+
+This ensures that PostgreSQL stores its database files inside the persistent volume.
+
+---
+
+## Resource Configuration
+
+Resource requests and limits were configured for PostgreSQL:
+
+- CPU request: 100m
+- Memory request: 128Mi
+- CPU limit: 500m
+- Memory limit: 512Mi
+
+This improves runtime stability and prevents the database pod from consuming excessive cluster resources.
+
+---
+
+## Persistence Validation
+
+Persistence was validated by checking Keycloak data stored in PostgreSQL.
+
+The validation included:
+
+1. verifying that the group7 realm exists in the database
+2. verifying that Keycloak users exist in the user_entity table
+3. restarting the PostgreSQL pod
+4. checking that the same data still exists after restart
+
+This confirms that Keycloak authentication data survives PostgreSQL pod recreation.
+
+---
+
+## Summary (Week 6)
+
+In Week 6, persistent storage was successfully configured for PostgreSQL using a PVC.
+
+The database now stores Keycloak authentication data on persistent storage instead of only inside the container filesystem.
+
+This ensures data durability and supports reliable recovery after pod restarts.
