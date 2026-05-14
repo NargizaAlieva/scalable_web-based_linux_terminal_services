@@ -229,3 +229,25 @@ You will be redirected to Keycloak for login.
 - Login using a Keycloak user (e.g., nargiza)
 - After login, you should be redirected back to Guacamole
 - Verify that login succeeds without using local credentials
+
+---
+
+## Automatic Realm Import
+
+To ensure reproducibility after redeployment, the exported Keycloak realm configuration is mounted into the container using a Kubernetes ConfigMap.
+
+Apply the ConfigMap:
+
+```bash
+kubectl apply -f k8s/auth/keycloak/realm-configmap.yaml
+```
+
+Keycloak is started with automatic realm import enabled:
+
+```yaml
+args:
+  - start-dev
+  - --import-realm
+```
+
+This restores the group7 realm and guacamole client configuration automatically during startup.

@@ -393,15 +393,29 @@ Result:
 
 ---
 
-## Validation Results
+## Redeployment Validation
 
-The integration confirms that:
+A clean redeployment test was performed to verify that the Keycloak authentication setup can be restored automatically from the GitLab manifests.
 
-- authentication is fully handled by Keycloak
-- Guacamole does not store user credentials
-- only authenticated users can access the system
-- multi-user login is supported
-- session handling works correctly
+The following steps were tested:
+
+- delete and recreate the Keycloak deployment
+- recreate the realm ConfigMap
+- restart Keycloak
+- validate automatic realm restoration
+
+---
+
+## Redeployment Results
+
+Keycloak successfully started after redeployment and automatically restored:
+
+- the `group7` realm
+- the `guacamole` OpenID client configuration
+
+Keycloak logs confirmed successful realm import during startup.
+
+The validation confirms that the authentication setup is reproducible and can be restored without manual recreation of realms or clients.
 
 ---
 

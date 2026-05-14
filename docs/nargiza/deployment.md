@@ -263,6 +263,50 @@ The integration was tested with multiple users:
 
 ---
 
+## Automatic Realm Import and Reproducibility
+
+To ensure reproducibility after clean redeployment, the Keycloak realm configuration was exported and integrated into the Kubernetes deployment process.
+
+The exported realm configuration is stored in:
+
+- `k8s/auth/keycloak/realm-export/group7-realm.json`
+
+The configuration includes:
+
+- the `group7` realm
+- roles
+- the `guacamole` OpenID client configuration
+
+The realm file is mounted into the Keycloak container using a Kubernetes ConfigMap.
+
+Keycloak is started with:
+
+```yaml
+args:
+  - start-dev
+  - --import-realm
+```
+
+During startup, Keycloak automatically imports the realm configuration from:
+
+`/opt/keycloak/data/import/group7-realm.json`
+
+This allows the authentication system to be restored automatically after redeployment without manually recreating the realm or client configuration.
+
+Redeployment Validation
+
+A clean redeployment test was performed by recreating the Keycloak deployment and ConfigMap from the GitLab manifests.
+
+The validation confirmed that:
+
+- the group7 realm is restored automatically
+- the guacamole client configuration is restored
+- Keycloak starts successfully after redeployment
+
+This improves deployment reproducibility and ensures that the authentication setup can be consistently recreated across different environments.
+
+---
+
 ## Summary (Week 5)
 
 In Week 5, Keycloak was successfully integrated with Guacamole using OpenID Connect.
