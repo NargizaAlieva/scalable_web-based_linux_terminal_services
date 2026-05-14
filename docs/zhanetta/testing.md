@@ -299,3 +299,66 @@ Observations:
 - Kubernetes recovery behavior operated correctly
 - pod recreation occurred automatically without manual intervention
 - backend runtime stability remained consistent after pod recovery
+
+---
+
+## Week 6 - Resource Management & Performance Observation
+
+### Resource Configuration Validation
+
+The desktop backend deployment was reviewed for CPU and memory configuration.
+
+Current resource configuration:
+
+```yaml
+requests:
+  cpu: "100m"
+  memory: "128Mi"
+limits:
+  cpu: "500m"
+  memory: "512Mi"
+```
+
+Verification command:
+
+```bash
+kubectl describe deployment desktop-deployment -n backend
+```
+
+Result:
+
+- CPU and memory requests were successfully configured for the desktop backend container
+- resource limits were correctly applied within the Kubernetes deployment
+- desktop backend pods remained in Running state with the configured resource values
+- Kubernetes deployment remained stable during validation
+
+---
+
+### Resource Usage Observation
+
+Command:
+
+```bash
+kubectl top pods -n backend
+```
+
+Result:
+
+- resource usage command was tested
+- Metrics Server was not available in the local cluster
+- runtime behavior was evaluated through pod status, restart count, scaling behavior, and service responsiveness
+- no abnormal pod behavior was observed during validation
+
+---
+
+### Runtime Stability Under Resource Limits
+
+The desktop backend runtime behavior was observed after scaling and resource validation.
+
+Result:
+
+- desktop backend remained stable under configured resource limits
+- all desktop backend pods continued running correctly after scaling operations
+- no CrashLoopBackOff behavior was observed
+- no unexpected restart loops occurred
+- Guacamole desktop access remained responsive during runtime observation
