@@ -426,3 +426,99 @@ In Week 5, the integration between Keycloak and Guacamole was successfully valid
 The system now enforces centralized authentication and ensures secure access control across all users.
 
 This confirms that the authentication layer is fully functional within the distributed system.
+
+---
+
+# PostgreSQL Persistence Testing (Week 6)
+
+## Overview
+
+This section validates persistent storage for PostgreSQL using a Kubernetes Persistent Volume Claim (PVC).
+
+The goal is to verify that authentication and configuration data survive PostgreSQL pod recreation and restart.
+
+---
+
+## PVC Verification
+
+Command:
+
+```bash
+kubectl get pvc -n db
+```
+
+Result:
+- postgres-pvc successfully created
+- PVC status is Bound
+
+---
+
+## PostgreSQL Pod Verification
+
+Command:
+
+```bash
+kubectl get pods -n db
+```
+
+Result:
+- PostgreSQL pod is in Running state
+- pod starts successfully with attached persistent storage
+
+---
+
+## Keycloak Data Verification
+
+The PostgreSQL database was checked to confirm that Keycloak data exists.
+
+Command:
+
+```bash
+kubectl exec -it -n db deployment/postgres-deployment -- psql -U postgres_user -d postgres_db
+```
+
+Validation queries:
+
+```bash
+SELECT name FROM realm;
+SELECT username FROM user_entity;
+```
+
+Result:
+- group7 realm exists
+- Keycloak users are stored in the database
+
+---
+
+## Persistence Validation
+
+The PostgreSQL pod was restarted:
+
+```bash
+kubectl delete pod -n db -l app=postgres
+```
+
+After the pod restarted, the same validation queries were executed again.
+
+Result:
+- Keycloak realm data remained available
+- users remained stored in the database
+- authentication data survived pod recreation
+
+---
+
+## Validation Results
+
+The validation confirms that:
+- PostgreSQL data is stored on persistent storage
+- database files are not lost after pod restart
+- PVC integration functions correctly
+- Keycloak authentication data is durable
+
+---
+
+## Summary (Week 6)
+
+In Week 6, PostgreSQL persistence was successfully validated using a Kubernetes Persistent Volume Claim.
+
+The database now preserves authentication and configuration data independently from the PostgreSQL container lifecycle, ensuring reliable recovery after restart or redeployment.

@@ -251,3 +251,111 @@ args:
 ```
 
 This restores the group7 realm and guacamole client configuration automatically during startup.
+
+---
+
+# PostgreSQL Persistence Setup (Week 6)
+
+## Persistent Volume Claim
+
+Create the Persistent Volume Claim:
+
+```bash
+kubectl apply -f k8s/db/postgres/pvc.yaml
+```
+
+Verify that the PVC is successfully created:
+
+```bash
+kubectl get pvc -n db
+```
+
+Expected result:
+
+- postgres-pvc status is Bound
+
+---
+
+## PostgreSQL Deployment with Persistent Storage
+
+Apply the updated PostgreSQL deployment:
+
+```bash
+kubectl apply -f k8s/db/postgres/deployment.yaml
+```
+
+Verify that the pod starts correctly:
+
+```bash
+kubectl get pods -n db
+```
+
+Expected result:
+
+PostgreSQL pod is in Running state
+
+---
+
+## Volume Configuration
+
+The PostgreSQL deployment mounts the PVC at:
+
+```text
+/var/lib/postgresql/data
+```
+
+The PostgreSQL data directory is configured using:
+
+```text
+PGDATA=/var/lib/postgresql/data/pgdata
+```
+
+This ensures that database files are stored on persistent storage instead of the container filesystem.
+
+---
+
+## Restore Database Backup (Optional)
+
+To restore previously exported Keycloak and Guacamole data:
+
+### Linux/macOS
+```bash
+kubectl exec -i <postgres-pod> -n db -- psql -U postgres_user -d postgres_db < postgres_db_backup.sql
+```
+### PowerShell (Windows)
+```bash
+Get-Content .\postgres_db_backup.sql | kubectl exec -i -n db deployment/postgres-deployment -- psql -U postgres_user 
+```
+
+---
+
+## Persistence Verification
+
+Restart the PostgreSQL pod:
+
+```bash
+kubectl delete pod -n db -l app=postgres
+```
+
+After the pod restarts, verify that the data still exists:
+
+```bash
+kubectl exec -it -n db deployment/postgres-deployment -- psql -U postgres_user -d postgres_db
+```
+
+Example validation queries:
+
+```bash
+SELECT name FROM realm;
+SELECT username FROM user_entity;
+```
+
+If the data is still present after restart, persistence is functioning correctly.
+
+---
+
+## Summary (Week 6)
+
+In Week 6, persistent storage was successfully configured for PostgreSQL using a Persistent Volume Claim.
+
+The database now preserves authentication and configuration data even after pod recreation or restart.
