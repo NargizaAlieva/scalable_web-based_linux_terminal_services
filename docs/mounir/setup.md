@@ -414,3 +414,112 @@ k8s/auth/
 This means the Keycloak authentication configuration is currently not fully reproducible from GitLab manifests and requires manual recreation or future realm export integration.
 
 ---
+
+# Week 6 - Setup Guide
+
+## Objective
+
+This setup describes how the high availability validation was performed by simulating a worder node failure in the Kubernetes cluster.
+
+---
+
+## Verify Cluster Nodes
+
+Check available nodes:
+
+```bash
+kubectl get nodes -o wide
+```
+
+---
+
+## Verify Running Pods
+
+Check all running pods:
+
+```bash
+kubectl get pods -A -o wide
+```
+
+---
+
+## Simulate Worker Node Failure
+
+Discable scheduling on the worker node:
+
+```bash
+kubectl cordon group7-cluster-worker
+```
+
+Drain the worker node:
+
+```bash
+kubectl drain group7-cluster-worker \
+
+  --ignore-daemonsets \
+
+  --delete-emptydir-data
+```
+
+This evicts all running application pods from the node.
+
+---
+
+## Verify Pod Rescheduling
+
+After draining, Kubernetes automatically reschedules the affected pods onto the remaining available worker node.
+
+Check the update pod placement:
+
+```bash
+kubectl get pods -A -o wide
+```
+
+---
+
+## Restore Worker Node
+
+Re-enable scheduling on the worker node:
+
+```bash
+kubectl uncordon group7-cluster-worker
+```
+
+Verify node status:
+
+```bash
+kubectl get nodes
+```
+
+---
+
+## Internal Service Validation
+
+Create a temporary curl test client:
+
+```bash
+kubectl run ha-test-client \
+
+  --image=curlimages/curl \
+
+  -it --rm \
+
+  --restart=Never \
+
+  -n backend -- sh
+```
+
+Test Guacamole availability:
+
+```bash
+curl -I http://guacamole-service:8080/guacamole/
+```
+
+Test PostgreSQL connectivity:
+
+```bash
+nc -vz postgres-service.db.svc.cluster.local 5432
+```
+
+---
+ 

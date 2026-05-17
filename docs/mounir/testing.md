@@ -641,3 +641,41 @@ The validation also identified missing authentication configuration dependencies
 
 ---
 
+# Week 6
+
+## Objective
+
+The purpose of this test was to validate Kubernetes high availability behavior after simulating a worker node failure.
+
+---
+
+## Test 1
+
+Pod Rescheduling -> passed
+
+## Test 2
+
+Guacamole accessable -> passed
+
+## Test 3
+
+PostgreSQL accessable -> passed
+
+## Known Problems
+
+During testing, the Keycloak deployment occasionally entered CrashLoopBackOff.
+
+Observed issue:
+
+- Java runtime crashes
+- Exit code 134
+- Intermittent startup instability
+
+Impact:
+
+- Keycloak authentication was unstable during HA testing
+- Other backend services continued functioning normally
+
+---
+
+

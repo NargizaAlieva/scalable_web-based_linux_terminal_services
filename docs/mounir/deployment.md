@@ -374,3 +374,110 @@ The validated that the cluster configuration is reproducible and deployable from
 
 ---
 
+# Week 6 - High Availability Deployment
+
+## Objective
+
+The objective of Week 6 was to simulate a worker node failure in the Kubernetes cluster and validate that the deployed services continue running through Kubernetes high availability and pod rescheduling mechanisms.
+
+---
+
+## Cluster Overview 
+
+The Kubernetes cluster consists of:
+
+- 1 Control Plane Node
+- 2 Worker Nodes
+
+Nodes:
+
+- group7-cluster-control-plane
+- group7-cluster-worker
+- group7-cluster-worker2
+
+---
+
+## Deployed Components
+
+The following components were deployed during the HA validation:
+
+| Namespace | Component |
+
+|---|---|
+
+| auth | Keycloak |
+
+| backend | Guacamole |
+
+| backend | guacd |
+
+| backend | Desktop Backend |
+
+| db | PostgreSQL |
+
+| ingress | Hello App |
+
+---
+
+## Node Failure Simulation
+
+To simulate a node failure scenario, the worker node `group7-cluster-worker` was cordoned and drained.
+
+The following commands were executed:
+
+```bash
+kubectl cordon group7-cluter-worker
+
+kubectl drain group7-cluster-worker \
+
+  --ignore-daemonsets \
+
+  --delete-emptydir-data
+```
+
+## Kubernetes Rescheduling Behavior
+
+After draining the worker node:
+
+- Running pods were evicted automatically
+- Kubernetes recreated the affected pods on group7-cluster-worker2
+- Services remained reachable after rescheduling
+- Internal networking and service discovery continued functioning correctly
+
+Example migrated components:
+
+- PostgreSQL
+- Guacamole
+- guacd
+- Hello App
+
+---
+
+## High Availability Result
+
+The HA simulation was successful.
+
+Observed behavior:
+
+- Pods were automatically rescheduled
+- Cluster remained operational 
+- Internal communication continued working
+- Backend services remained accessible
+
+Known limitation:
+
+- Keycloak experienced intermittent CrashLoopBackOff issues during testing and was excluded from the final HA validation result.
+
+---
+
+## Node Recovery
+
+After testing, the drained worker node was restored:
+
+```bash
+kubectl uncordon group7-cluster-worker
+```
+
+The node returned to normal scheduling state successfully.
+
+--- 
