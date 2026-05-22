@@ -46,16 +46,16 @@ spec:
                   key: OPENID_CLIENT_SECRET
 
             - name: OPENID_AUTHORIZATION_ENDPOINT
-              value: "http://localhost:8080/realms/group7/protocol/openid-connect/auth"
+              value: "https://keycloak.local/realms/group7/protocol/openid-connect/auth"
 
             - name: OPENID_JWKS_ENDPOINT
-              value: "http://keycloak-service.auth.svc.cluster.local:8080/realms/group7/protocol/openid-connect/certs"
+              value: "https://keycloak.local/realms/group7/protocol/openid-connect/certs"
 
             - name: OPENID_ISSUER
-              value: "http://localhost:8080/realms/group7"
+              value: "https://keycloak.local/realms/group7"
 
             - name: OPENID_REDIRECT_URI
-              value: "http://localhost:8081/guacamole/"
+              value: "https://hello.local/guacamole/"
 
             - name: OPENID_USERNAME_CLAIM_TYPE
               value: "preferred_username"
