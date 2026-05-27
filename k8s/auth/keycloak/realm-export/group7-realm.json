@@ -423,6 +423,23 @@
       ]
     }
   },
+  "users": [
+    {
+      "username": "testuser",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "user"
+      ]
+    }
+  ],
   "groups": [],
   "defaultRole": {
     "id": "b1dbbcbe-64c8-4f9a-863f-ccb255cf0e7a",
@@ -700,11 +717,11 @@
       "clientAuthenticatorType": "client-secret",
       "secret": "**********",
       "redirectUris": [
-        "http://hello.local/guacamole/*",
+        "https://hello.local/guacamole/*",
         "http://localhost:8081/guacamole/*"
       ],
       "webOrigins": [
-        "http://hello.local",
+        "https://hello.local",
         "http://localhost:8081"
       ],
       "notBefore": 0,

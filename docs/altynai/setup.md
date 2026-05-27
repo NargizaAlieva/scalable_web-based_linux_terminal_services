@@ -77,3 +77,12 @@ The system is configured to connect to the desktop backend via:
 desktop-service:3389
 
 All required components are now prepared for establishing a browser-based remote desktop connection.
+
+## Guacamole OIDC Secret
+
+Before deploying Guacamole, create the OIDC secret locally:
+
+```bash
+kubectl create secret generic guacamole-oidc-secret \
+  --from-literal=OPENID_CLIENT_SECRET=<client-secret> \
+  -n backend

@@ -7,7 +7,7 @@ data:
   user-mapping.xml: |
     <user-mapping>
       <authorize username="guacuser" password="guacpass">
-        <connection name="Week 3 Dummy RDP Desktop">
+        <connection name="XFCE Desktop">
           <protocol>rdp</protocol>
           <param name="hostname">desktop-service</param>
           <param name="port">3389</param>
