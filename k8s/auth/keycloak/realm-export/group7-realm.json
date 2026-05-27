@@ -423,6 +423,23 @@
       ]
     }
   },
+  "users": [
+    {
+      "username": "testuser",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "user"
+      ]
+    }
+  ],
   "groups": [],
   "defaultRole": {
     "id": "b1dbbcbe-64c8-4f9a-863f-ccb255cf0e7a",
