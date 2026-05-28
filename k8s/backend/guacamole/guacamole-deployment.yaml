@@ -32,6 +32,23 @@ spec:
             - name: GUACAMOLE_HOME
               value: /etc/guacamole
 
+            - name: POSTGRESQL_HOSTNAME
+              value: postgres-service.db.svc.cluster.local
+            - name: POSTGRESQL_PORT
+              value: "5432"
+            - name: POSTGRESQL_DATABASE
+              value: guacamole_db
+            - name: POSTGRESQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: guacamole-db-secret
+                  key: POSTGRESQL_USER
+            - name: POSTGRESQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: guacamole-db-secret
+                  key: POSTGRESQL_PASSWORD
+
             # -------- Enable OpenID (Keycloak) --------
             - name: OPENID_ENABLED
               value: "true"
@@ -46,29 +63,16 @@ spec:
                   key: OPENID_CLIENT_SECRET
 
             - name: OPENID_AUTHORIZATION_ENDPOINT
-              value: "https://keycloak.local/realms/group7/protocol/openid-connect/auth"
-
+              value: "http://localhost:8080/realms/group7/protocol/openid-connect/auth"
             - name: OPENID_JWKS_ENDPOINT
-              value: "https://keycloak.local/realms/group7/protocol/openid-connect/certs"
-
+              value: "http://keycloak-service.auth.svc.cluster.local:8080/realms/group7/protocol/openid-connect/certs"
             - name: OPENID_ISSUER
-              value: "https://keycloak.local/realms/group7"
-
+              value: "http://localhost:8080/realms/group7"
             - name: OPENID_REDIRECT_URI
-              value: "https://hello.local/guacamole/"
-
+              value: "http://localhost:8081/guacamole/"
             - name: OPENID_USERNAME_CLAIM_TYPE
               value: "preferred_username"
 
             # -------- Force OIDC login --------
             - name: EXTENSION_PRIORITY
-              value: "*,openid"
-
-          volumeMounts:
-            - name: guacamole-config
-              mountPath: /etc/guacamole/user-mapping.xml
-              subPath: user-mapping.xml
-      volumes:
-        - name: guacamole-config
-          configMap:
-            name: guacamole-user-mapping
+              value: "openid,postgresql"
