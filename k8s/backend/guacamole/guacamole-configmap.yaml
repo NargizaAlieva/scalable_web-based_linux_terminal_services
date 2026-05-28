@@ -3,17 +3,51 @@ kind: ConfigMap
 metadata:
   name: guacamole-user-mapping
   namespace: backend
+
 data:
   user-mapping.xml: |
     <user-mapping>
+
       <authorize username="guacuser" password="guacpass">
         <connection name="XFCE Desktop">
           <protocol>rdp</protocol>
+
           <param name="hostname">desktop-service</param>
           <param name="port">3389</param>
+
           <param name="username">desktopuser</param>
           <param name="password">desktoppass</param>
+
           <param name="ignore-cert">true</param>
         </connection>
       </authorize>
+
+      <authorize username="alice" password="alice123">
+        <connection name="Alice Desktop">
+          <protocol>rdp</protocol>
+
+          <param name="hostname">desktop-service</param>
+          <param name="port">3389</param>
+
+          <param name="username">desktopuser</param>
+          <param name="password">desktoppass</param>
+
+          <param name="ignore-cert">true</param>
+        </connection>
+      </authorize>
+
+      <authorize username="bob" password="bob123">
+        <connection name="Bob Desktop">
+          <protocol>rdp</protocol>
+
+          <param name="hostname">desktop-service</param>
+          <param name="port">3389</param>
+
+          <param name="username">desktopuser</param>
+          <param name="password">desktoppass</param>
+
+          <param name="ignore-cert">true</param>
+        </connection>
+      </authorize>
+
     </user-mapping>

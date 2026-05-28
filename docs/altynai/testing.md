@@ -123,3 +123,31 @@ In Week 4, the Guacamole layer was successfully integrated with the desktop back
 A working remote desktop session was established through the browser,
 confirming end-to-end communication between all system components.
 The XFCE desktop environment was successfully displayed in the browser.
+
+# Week 5 – Guacamole User-to-Desktop Mapping
+
+## Objective
+
+Implement static user-to-desktop mapping in Guacamole and validate browser-based desktop access.
+
+## Configuration
+
+Multiple Guacamole users were configured in user-mapping.xml stored inside a Kubernetes ConfigMap.
+
+Configured users:
+- guacuser
+- alice
+- bob
+
+Each user was assigned a separate desktop connection entry.
+
+## Validation
+
+The following checks were performed:
+
+- Guacamole ConfigMap mounted successfully
+- Multiple users visible in user-mapping.xml
+- Guacamole deployment restarted successfully
+- Users could log in with assigned credentials
+- Desktop connections appeared correctly
+- XFCE desktop opened through browser-based RDP connection
