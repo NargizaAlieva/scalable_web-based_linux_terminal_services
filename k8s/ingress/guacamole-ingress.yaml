@@ -5,18 +5,14 @@ metadata:
   namespace: backend
 spec:
   ingressClassName: nginx
-  tls:
-  - hosts:
-    - hello.local
-    secretName: hello-tls
   rules:
-  - host: hello.local
-    http:
-      paths:
-      - path: /guacamole
-        pathType: Prefix
-        backend:
-          service:
-            name: guacamole
-            port:
-              number: 8080
+    - host: hello.local
+      http:
+        paths:
+          - path: /guacamole
+            pathType: Prefix
+            backend:
+              service:
+                name: guacamole-service
+                port:
+                  number: 8080
