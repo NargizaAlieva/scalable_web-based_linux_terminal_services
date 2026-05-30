@@ -180,29 +180,64 @@ The login configuration depends on the Guacamole layer and requires the user map
 
 
 
-# Week 5 – HTTPS Test
+## Week 5 – Guacamole OIDC Integration and Ingress Validation
 
-## Objective
-Verify HTTPS access via TLS.
+### Objective
 
-## Steps
-- Created TLS certificate
-- Created Kubernetes secret
-- Updated ingress with TLS
+Validate the complete authentication flow between Keycloak, Guacamole and PostgreSQL through Kubernetes Ingress.
 
-## Test
+### Architecture
+
+Authentication flow:
+
+Keycloak OIDC Login → Guacamole Authentication → PostgreSQL Permissions → XFCE Desktop Access
+
+### Configuration
+
+The local Kubernetes environment was recreated using the updated kind cluster configuration.
+
+The following components were deployed:
+
+* Keycloak Identity Provider
+* PostgreSQL Database
+* Guacamole Web Application
+* Guacd Service
+* NGINX Ingress Controller
+
+A dedicated Guacamole database (`guacamole_db`) was created and initialized using the official Guacamole schema and demo data.
+
+### Test Procedure
+
 Accessed:
 
-https://hello.local/guacamole
+http://hello.local/guacamole/
 
-## Result
-- Guacamole page displayed
-- HTTPS active
-- Browser warning (expected)
+Authentication flow:
 
-## Interpretation
-TLS is correctly configured and secures communication.
+1. User accesses Guacamole.
+2. User is redirected to Keycloak.
+3. User authenticates through OpenID Connect (OIDC).
+4. Guacamole retrieves user permissions from PostgreSQL.
+5. The XFCE Desktop connection becomes available.
+6. Desktop session opens successfully.
 
-## Deliverables – Week 5
-- ✅ HTTPS works
-- ✅ TLS active
+### Results
+
+* Guacamole web interface loaded successfully.
+* Keycloak authentication completed successfully.
+* PostgreSQL-backed permissions were loaded correctly.
+* XFCE Desktop connection appeared in the Guacamole dashboard.
+* Desktop session launched successfully.
+
+### Deliverables – Week 5
+
+✅ Ingress routing operational
+
+✅ Keycloak OIDC authentication operational
+
+✅ PostgreSQL-backed Guacamole authentication operational
+
+✅ XFCE Desktop accessible through Guacamole
+
+✅ End-to-end authentication flow validated
+
