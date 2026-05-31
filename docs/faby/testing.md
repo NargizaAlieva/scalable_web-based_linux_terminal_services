@@ -351,3 +351,80 @@ This behavior does not indicate a failure of Kubernetes scaling, but rather a de
 ✅ Cluster limitations identified
 
 ✅ Application accessibility preserved during testing
+
+
+
+
+
+
+## Week 7 – Failover Testing
+
+### Objective
+
+Verify that the system remains accessible after an ingress controller failure.
+
+### Initial Verification
+
+The ingress controller pod was running correctly:
+
+```bash
+kubectl get pods -n ingress-nginx -o wide
+```
+
+The application was accessible:
+
+```bash
+curl -I http://hello.local/guacamole/
+```
+
+Result:
+
+```text
+HTTP/1.1 200
+```
+
+### Failover Test
+
+The ingress controller pod was manually deleted:
+
+```bash
+kubectl delete pod ingress-nginx-controller-77d7f95bc4-zvdnr -n ingress-nginx
+```
+
+### Recovery Verification
+
+Kubernetes automatically created a replacement ingress controller pod.
+
+The new pod reached the Running state:
+
+```bash
+kubectl get pods -n ingress-nginx -o wide
+```
+
+The application endpoint was tested again:
+
+```bash
+curl -I http://hello.local/guacamole/
+```
+
+Result:
+
+```text
+HTTP/1.1 200
+```
+
+### Interpretation
+
+The test confirmed that Kubernetes automatically recovers from ingress controller pod failures.
+
+The replacement pod was created without manual intervention and service availability was maintained throughout the test.
+
+### Deliverables – Week 7
+
+✅ Ingress pod failure simulated
+
+✅ Automatic pod recreation verified
+
+✅ Application remained accessible
+
+✅ Kubernetes self-healing confirmed
