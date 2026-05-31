@@ -156,23 +156,46 @@ Result:
 The Guacamole login page was successfully displayed.
 
 ## Login Test
-A login attempt was performed using the credentials provided by the Guacamole layer documentation:
 
-username: guacuser
-password: guacpass
+A login attempt was performed through the integrated authentication flow.
+
+Access path:
+
+```text
+http://hello.local/guacamole/
+→ Keycloak Login
+→ Guacamole
+→ Desktop Connection
+```
 
 Result:
-The login failed because no ConfigMap or `user-mapping.xml` file was available in the repository under `k8s/backend/guacamole/`.
+
+The authentication flow completed successfully using Keycloak OpenID Connect (OIDC).
+
+After successful authentication, Guacamole displayed the available desktop connection and granted access according to the permissions stored in the PostgreSQL database.
 
 ## Interpretation
-The ingress route works correctly because the Guacamole login page is reachable through the browser.
 
-The login configuration depends on the Guacamole layer and requires the user mapping configuration to be provided by the responsible team member.
+The ingress route works correctly because Guacamole is reachable through the configured ingress path.
+
+Authentication is now fully integrated with Keycloak using OIDC.
+
+User permissions and desktop access are managed through the Guacamole PostgreSQL database.
+
+The complete authentication and authorization flow is operational.
 
 ## Deliverables – Week 4
-- ✅ Browser access to Guacamole works
-- ✅ Ingress route `/guacamole` works
-- ⚠️ Login configuration pending from Guacamole layer
+
+✅ Browser access to Guacamole works
+
+✅ Ingress route `/guacamole` works
+
+✅ Keycloak OIDC authentication works
+
+✅ Guacamole authorization works
+
+✅ PostgreSQL-backed user permissions work
+
 
 
 
