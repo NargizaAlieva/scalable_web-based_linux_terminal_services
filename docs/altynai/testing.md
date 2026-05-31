@@ -4,7 +4,7 @@
 
 This document describes the validation process of the Guacamole layer after deployment.
 
-The objective is to ensure that the system components are running correctly and that the web interface is accessible.
+The objective is to ensure that the system components are running correctly, authentication functions as expected, and browser-based access to desktop sessions is available.
 
 ---
 
@@ -12,10 +12,14 @@ The objective is to ensure that the system components are running correctly and 
 
 The testing process focuses on verifying:
 
-- successful creation of Kubernetes resources  
-- correct execution of containers  
-- availability of internal services  
-- accessibility of the Guacamole web interface  
+* successful creation of Kubernetes resources
+* correct execution of containers
+* availability of internal services
+* accessibility of the Guacamole web interface
+* successful authentication through Keycloak
+* retrieval of permissions from PostgreSQL
+* communication with the desktop backend
+* scalability and availability of the Guacamole layer
 
 ---
 
@@ -25,12 +29,17 @@ The testing process focuses on verifying:
 
 The first step is to verify that all pods are running:
 
-kubectl get pods -n backend
+```bash
+kubectl get pods -A
+```
 
 Expected result:
 
-- guacd pod in Running state  
-- guacamole pod in Running state  
+* guacd pod in Running state
+* guacamole pod in Running state
+* keycloak pod in Running state
+* desktop pod in Running state
+* PostgreSQL pod in Running state
 
 ---
 
@@ -38,52 +47,104 @@ Expected result:
 
 Next, the services are checked:
 
-kubectl get svc -n backend
+```bash
+kubectl get svc -A
+```
 
 Expected result:
 
-- service for guacd available  
-- service for guacamole available  
+* service for guacd available
+* service for guacamole available
+* service for keycloak available
+* service for desktop backend available
+* service for PostgreSQL available
 
 ---
 
 ### 3.3 Browser Access
 
-To test user access, port forwarding is used:
+The Guacamole web interface is accessed through Kubernetes Ingress.
 
-kubectl port-forward svc/guacamole-service 8080:8080 -n backend
+The following URL is used:
 
-Then the following address is opened in the browser:
-
-http://localhost:8080/guacamole
-
-The Guacamole login interface should be displayed.
-
----
-
-### 3.4 RDP Connection Test
-
-After accessing the Guacamole interface, a predefined connection is available.
-
-The connection is configured to use the RDP protocol and connects to the desktop backend via:
-
-desktop-service:3389
-
-Login credentials:
-
-- Guacamole login:
-  username: guacuser  
-  password: guacpass  
-
-- Desktop session:
-  username: desktopuser  
-  password: desktoppass  
+```text
+http://hello.local/guacamole/
+```
 
 Expected result:
 
-- the connection is visible in the interface  
-- selecting the connection opens a remote desktop session  
-- the XFCE desktop environment loads successfully in the browser  
+* the browser redirects the user to Keycloak authentication
+* the login page is displayed correctly
+* successful authentication redirects the user back to Guacamole
+
+For troubleshooting purposes, local port-forwarding can also be used:
+
+```bash
+kubectl port-forward svc/guacamole-service 8081:8080 -n backend
+```
+
+---
+
+### 3.4 Authentication Test
+
+Authentication is performed through Keycloak using OpenID Connect (OIDC).
+
+Test credentials:
+
+```text
+username: testuser
+password: test123
+```
+
+Expected result:
+
+* successful Keycloak login
+* redirection back to Guacamole
+* desktop connection becomes visible
+
+---
+
+### 3.5 Database Integration Test
+
+The Guacamole deployment uses PostgreSQL for storing users, connections, and permissions.
+
+The following validations were performed:
+
+* Guacamole database created successfully
+* Guacamole schema imported successfully
+* Demo data imported successfully
+* User permissions loaded from the database
+* Desktop connection visible after login
+
+Expected result:
+
+* user authentication succeeds
+* permissions are retrieved from PostgreSQL
+* assigned connections are displayed correctly
+
+---
+
+### 3.6 Desktop Connection Test
+
+After authentication, the user selects the available desktop connection.
+
+The connection uses:
+
+```text
+desktop-service:3389
+```
+
+Expected result:
+
+* connection is visible in the interface
+* RDP session starts successfully
+* communication between Guacamole and the desktop backend is established
+
+Current limitation:
+
+* the XFCE desktop currently displays a black screen after connection
+* authentication and networking function correctly
+* the remaining issue is related to xrdp/XFCE session startup inside the desktop container
 
 ---
 
@@ -91,22 +152,39 @@ Expected result:
 
 The validation confirms that:
 
-- all pods are running without errors  
-- services are correctly configured  
-- communication between Guacamole and guacd is functional  
-- the web interface is accessible  
-- a successful RDP connection to the desktop backend is established  
-- the XFCE desktop environment loads correctly in the browser 
+* all pods are running without errors
+* services are correctly configured
+* communication between Guacamole and guacd is functional
+* Keycloak authentication works correctly
+* OIDC integration is operational
+* PostgreSQL authentication and permissions work correctly
+* ingress routing is functional
+* desktop connections are displayed successfully
+* communication with the desktop backend is established
+
+Current limitation:
+
+* the XFCE desktop currently opens with a black screen and requires further investigation
 
 ---
 
 ## 5. Interpretation
 
-The successful validation indicates that the Guacamole layer is fully operational.
+The validation confirms successful integration between:
 
-The system not only provides browser-based access, but also establishes a working connection to the desktop backend.
+```text
+Browser
+→ Ingress
+→ Keycloak
+→ Guacamole
+→ PostgreSQL
+→ guacd
+→ Desktop Backend
+```
 
-This confirms that end-to-end communication within the system is functional.
+Authentication, authorization, and desktop connection management function correctly.
+
+The remaining issue is limited to the graphical desktop session startup.
 
 ---
 
@@ -114,40 +192,85 @@ This confirms that end-to-end communication within the system is functional.
 
 The testing process confirms that the deployment of the Guacamole layer was successful.
 
-All required components function as expected, and the system is prepared for further integration and extension.
+Authentication, database integration, ingress routing, and desktop connection management operate correctly.
 
-## Week 4 Result
+The system is prepared for scaling, availability testing, and further desktop backend improvements.
 
-In Week 4, the Guacamole layer was successfully integrated with the desktop backend.
+---
 
-A working remote desktop session was established through the browser,
-confirming end-to-end communication between all system components.
-The XFCE desktop environment was successfully displayed in the browser.
-
-# Week 5 – Guacamole User-to-Desktop Mapping
+# Week 4 – Desktop Backend Integration
 
 ## Objective
 
-Implement static user-to-desktop mapping in Guacamole and validate browser-based desktop access.
-
-## Configuration
-
-Multiple Guacamole users were configured in user-mapping.xml stored inside a Kubernetes ConfigMap.
-
-Configured users:
-- guacuser
-- alice
-- bob
-
-Each user was assigned a separate desktop connection entry.
+Integrate the Guacamole layer with the desktop backend and validate browser-based remote desktop access.
 
 ## Validation
 
 The following checks were performed:
 
-- Guacamole ConfigMap mounted successfully
-- Multiple users visible in user-mapping.xml
-- Guacamole deployment restarted successfully
-- Users could log in with assigned credentials
-- Desktop connections appeared correctly
-- XFCE desktop opened through browser-based RDP connection
+* successful communication between Guacamole and guacd
+* successful communication between Guacamole and desktop-service
+* RDP connection configuration verified
+* desktop connection visible through the browser
+
+## Result
+
+The Guacamole layer was successfully integrated with the desktop backend, establishing end-to-end communication between the access layer and the desktop service.
+
+---
+
+# Week 5 – Authentication and Permission Integration
+
+## Objective
+
+Integrate Guacamole with Keycloak authentication and PostgreSQL-based permission management.
+
+## Validation
+
+The following checks were performed:
+
+* Keycloak deployment running successfully
+* OIDC authentication configured correctly
+* Guacamole database initialized successfully
+* Demo user created in PostgreSQL
+* Login through Keycloak successful
+* Desktop connection displayed after authentication
+* Permissions loaded correctly from the database
+
+## Result
+
+The integration successfully replaced the previous static XML-based authentication approach with Keycloak and PostgreSQL-based authentication.
+
+---
+
+# Week 6 – Guacamole Scaling
+
+## Objective
+
+Validate horizontal scaling and availability of the Guacamole layer.
+
+## Validation
+
+The Guacamole deployment was scaled from 1 to 3 replicas.
+
+The following checks were performed:
+
+* multiple Guacamole pods running simultaneously
+* successful browser-based access after scaling
+* stable communication with guacd
+* Kubernetes Services continued routing requests correctly
+* pod recreation after manual pod deletion
+
+Example validation:
+
+```bash
+kubectl delete pod <guacamole-pod> -n backend
+```
+
+Kubernetes automatically recreated the deleted pod to maintain the configured replica count.
+
+## Result
+
+The scaling setup demonstrates Kubernetes-based horizontal scaling and self-healing behavior.
+
+The deployment remains operational when individual Guacamole pods are removed, confirming basic high-availability capabilities.

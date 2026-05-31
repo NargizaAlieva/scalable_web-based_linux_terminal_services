@@ -1,88 +1,255 @@
-# Setup Documentation (Week 1)
+# Setup Documentation
 
 ## Overview
 
-This document describes the initial preparation and research for the Guacamole layer of the project.
+This document describes the setup process of the Guacamole layer within the Kubernetes-based system.
 
-The purpose of this layer is to provide browser-based access to remote desktop sessions within the Kubernetes-based system.
+The purpose of this layer is to provide browser-based access to remote desktop sessions while integrating authentication, authorization, and connection management services.
 
-Week 1 focuses on understanding the role of Apache Guacamole and guacd, as well as preparing the technical basis for deployment in later stages.
+The Guacamole layer acts as the access gateway between end users and the desktop backend.
+
+---
 
 ## Core Technologies
 
 ### Apache Guacamole
 
 Apache Guacamole is a clientless remote desktop gateway.
-It allows users to connect to remote systems directly through a web browser without installing any local client software.
 
-This is suitable for the project because the overall goal is to provide browser-based access to Linux desktop environments.
+It allows users to connect to remote systems directly through a web browser without installing local client software.
+
+In this project, Guacamole provides browser-based access to Linux desktop environments running inside Kubernetes.
 
 ### guacd
 
 guacd is the proxy daemon used by Apache Guacamole.
-It is responsible for handling protocol communication between the Guacamole web application and the target remote systems.
 
-In this project, guacd is needed to forward remote desktop traffic between the browser-based access layer and the desktop backend.
+It handles communication between the Guacamole web application and remote desktop protocols.
+
+In this project, guacd forwards RDP traffic between Guacamole and the desktop backend.
+
+### Keycloak
+
+Keycloak provides centralized identity and access management.
+
+It is used to authenticate users through OpenID Connect (OIDC) before granting access to Guacamole.
+
+### PostgreSQL
+
+PostgreSQL is used as the persistent storage backend for Guacamole.
+
+It stores:
+
+* users
+* connection definitions
+* connection parameters
+* access permissions
+
+---
 
 ## Supported Protocols
 
-Apache Guacamole supports multiple protocols, including:
+Apache Guacamole supports multiple remote access protocols, including:
 
-- RDP
-- VNC
-- SSH
+* RDP
+* VNC
+* SSH
 
-For this project, the most relevant protocol is RDP, because the desktop backend is expected to provide Linux desktop access through xrdp.
-
-## Week 1 Goal
-
-The goal of Week 1 is not full implementation, but technical preparation.
-
-This includes:
-- researching Apache Guacamole and guacd
-- understanding their role in the system
-- preparing a deployment concept for Kubernetes
-- identifying the expected connection flow to the desktop backend
-
-## Preparation Outcome
-
-At the end of Week 1, the function of the Guacamole layer was analyzed and the required components for deployment were identified.
-
-This preparation creates the basis for Week 2, in which guacd and Guacamole are deployed and validated in the Kubernetes cluster.
+For this project, the primary protocol is RDP because the desktop backend provides Linux desktop access through xrdp.
 
 ---
 
-# Setup Update (Week 2)
+## System Architecture
 
-In Week 2, the Guacamole layer was prepared for deployment in Kubernetes.
+The final connection flow is:
 
-The guacd and Guacamole images were configured and deployed using Kubernetes Deployment and Service resources.
+```text
+Browser
+→ Ingress
+→ Guacamole
+→ Keycloak (OIDC)
+→ PostgreSQL Permissions
+→ guacd
+→ Desktop Backend
+→ XFCE Desktop
+```
 
-Internal communication between components was established using Kubernetes DNS.
-
-All required resources were applied in the `backend` namespace, providing a working base for further configuration in Week 3.
+This architecture provides browser-based desktop access while supporting centralized authentication and permission management.
 
 ---
 
-# Setup Update (Week 3)
+## Local Cluster Setup
 
-In Week 3, the system was prepared for a basic RDP connection.
+The project uses a local Kubernetes cluster created with Kind.
 
-The desktop backend image was built and loaded into the Kubernetes cluster, and the desktop deployment was applied.
+Create the cluster using:
 
-Guacamole and guacd were deployed together with a ConfigMap providing connection configuration.
+```bash
+kind create cluster --name group7-cluster --config ./infra/kind-cluster.yaml
+```
 
-The system is configured to connect to the desktop backend via:
+Namespaces used by the project:
 
-desktop-service:3389
+```bash
+kubectl create namespace ingress
+kubectl create namespace backend
+kubectl create namespace auth
+kubectl create namespace db
+```
 
-All required components are now prepared for establishing a browser-based remote desktop connection.
+---
+
+## Ingress Setup
+
+Install the ingress-nginx controller:
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+```
+
+Apply the ingress patch:
+
+```bash
+kubectl patch deployment/ingress-nginx-controller \
+-n ingress-nginx \
+--type merge \
+--patch-file ./k8s/ingress/ingress-patch.yaml
+```
+
+The ingress controller provides access through:
+
+```text
+http://hello.local/guacamole/
+http://keycloak.local/
+```
+
+---
+
+## Host Configuration
+
+The local hosts file must contain:
+
+```text
+127.0.0.1 hello.local
+127.0.0.1 keycloak.local
+```
+
+Windows hosts file location:
+
+```text
+C:\Windows\System32\drivers\etc\hosts
+```
+
+---
 
 ## Guacamole OIDC Secret
 
-Before deploying Guacamole, create the OIDC secret locally:
+Before deploying Guacamole, create the OIDC secret:
 
 ```bash
 kubectl create secret generic guacamole-oidc-secret \
-  --from-literal=OPENID_CLIENT_SECRET=<client-secret> \
-  -n backend
+--from-literal=OPENID_CLIENT_SECRET=<client-secret> \
+-n backend
+```
+
+The client secret is obtained from the Keycloak Guacamole client configuration.
+
+---
+
+## Deployment Setup
+
+Apply all Kubernetes manifests:
+
+```bash
+kubectl apply -R -f ./k8s
+```
+
+Restart deployments if necessary:
+
+```bash
+kubectl rollout restart deployment guacamole-deployment -n backend
+kubectl rollout restart deployment keycloak-deployment -n auth
+kubectl rollout restart deployment desktop-deployment -n backend
+```
+
+---
+
+## Guacamole Database Initialization
+
+Create the Guacamole database:
+
+```bash
+kubectl exec -it -n db <postgres-pod> \
+-- psql -U postgres_user -d postgres \
+-c "CREATE DATABASE guacamole_db;"
+```
+
+Import the Guacamole schema:
+
+```bash
+kubectl cp ./sql/guacamole-initdb.sql \
+db/<postgres-pod>:/tmp/guacamole-initdb.sql
+
+kubectl exec -it -n db <postgres-pod> \
+-- psql -U postgres_user \
+-d guacamole_db \
+-f /tmp/guacamole-initdb.sql
+```
+
+Import demo data:
+
+```bash
+kubectl cp ./sql/guacamole-demo-data.sql \
+db/<postgres-pod>:/tmp/guacamole-demo-data.sql
+
+kubectl exec -it -n db <postgres-pod> \
+-- psql -U postgres_user \
+-d guacamole_db \
+-f /tmp/guacamole-demo-data.sql
+```
+
+---
+
+## Validation Access
+
+Guacamole:
+
+```text
+http://hello.local/guacamole/
+```
+
+Demo user:
+
+```text
+Username: testuser
+Password: test123
+```
+
+Keycloak Admin Console:
+
+```text
+http://keycloak.local/
+```
+
+Administrator credentials:
+
+```text
+Username: admin
+Password: admin123
+```
+
+---
+
+## Setup Outcome
+
+The setup process provides:
+
+* browser-based desktop access
+* Kubernetes-based deployment
+* ingress routing
+* Keycloak authentication
+* PostgreSQL-based permission management
+* Guacamole desktop connection management
+* scalable multi-instance deployment support
+
+This environment forms the foundation for authentication, desktop access, scaling, and high-availability testing in later project stages.

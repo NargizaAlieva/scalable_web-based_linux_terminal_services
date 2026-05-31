@@ -8,7 +8,7 @@ metadata:
     tier: backend
     project: group7
 spec:
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: guacamole
