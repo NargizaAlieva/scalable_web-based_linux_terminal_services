@@ -241,3 +241,90 @@ Authentication flow:
 
 ✅ End-to-end authentication flow validated
 
+
+
+
+## Week 6 – Ingress Scaling and High Availability Test
+
+### Objective
+
+Evaluate the scalability of the NGINX Ingress Controller and analyze its behavior in a multi-node Kubernetes cluster.
+
+### Environment
+
+The cluster was deployed using:
+
+* 1 Control Plane Node
+* 3 Worker Nodes
+
+All worker nodes were configured with:
+
+```bash
+kubectl label node group7-cluster-worker ingress-ready=true
+kubectl label node group7-cluster-worker2 ingress-ready=true
+kubectl label node group7-cluster-worker3 ingress-ready=true
+```
+
+### Scaling Test
+
+The ingress controller deployment was scaled from 1 replica to 3 replicas:
+
+```bash
+kubectl scale deployment ingress-nginx-controller --replicas=3 -n ingress-nginx
+```
+
+### Results
+
+Kubernetes successfully created additional ingress controller pods.
+
+Observed state:
+
+* 1 ingress controller pod running
+* 2 ingress controller pods pending
+
+Scheduler events reported:
+
+* host port conflicts on ports 80 and 443
+* node affinity and selector restrictions
+
+Example scheduler message:
+
+```text
+0/4 nodes are available:
+1 node(s) didn't have free ports for the requested pod ports,
+3 node(s) didn't match Pod's node affinity/selector.
+```
+
+### Accessibility Verification
+
+After scaling, the application remained accessible:
+
+```bash
+curl -I http://hello.local/guacamole/
+```
+
+Result:
+
+```text
+HTTP/1.1 200
+```
+
+The ingress controller continued serving requests correctly.
+
+### Interpretation
+
+The scaling test demonstrated a limitation of the local Kind environment.
+
+Because the ingress controller is configured to run on the control-plane node and uses host ports 80 and 443, additional replicas cannot be scheduled successfully without modifying the current placement strategy.
+
+This behavior does not indicate a failure of Kubernetes scaling, but rather a deployment constraint imposed by the local cluster architecture.
+
+### Deliverables – Week 6
+
+✅ Multi-replica scaling attempt completed
+
+✅ Scheduler behavior analyzed
+
+✅ Cluster limitations identified
+
+✅ Application accessibility preserved during testing
