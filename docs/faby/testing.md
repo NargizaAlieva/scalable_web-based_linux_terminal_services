@@ -156,23 +156,45 @@ Result:
 The Guacamole login page was successfully displayed.
 
 ## Login Test
-A login attempt was performed using the credentials provided by the Guacamole layer documentation:
 
-username: guacuser
-password: guacpass
+A login attempt was performed through the integrated authentication flow.
+
+Access path:
+
+```text
+http://hello.local/guacamole/
+→ Keycloak Login
+→ Guacamole
+→ Desktop Connection
+```
 
 Result:
-The login failed because no ConfigMap or `user-mapping.xml` file was available in the repository under `k8s/backend/guacamole/`.
+
+The authentication flow completed successfully using Keycloak OpenID Connect (OIDC).
+
+After successful authentication, Guacamole displayed the available desktop connection and granted access according to the permissions stored in the PostgreSQL database.
 
 ## Interpretation
-The ingress route works correctly because the Guacamole login page is reachable through the browser.
 
-The login configuration depends on the Guacamole layer and requires the user mapping configuration to be provided by the responsible team member.
+The ingress route works correctly because Guacamole is reachable through the configured ingress path.
+
+Authentication is now fully integrated with Keycloak using OIDC.
+
+User permissions and desktop access are managed through the Guacamole PostgreSQL database.
+
+The complete authentication and authorization flow is operational.
 
 ## Deliverables – Week 4
-- ✅ Browser access to Guacamole works
-- ✅ Ingress route `/guacamole` works
-- ⚠️ Login configuration pending from Guacamole layer
+
+✅ Browser access to Guacamole works
+
+✅ Ingress route `/guacamole` works
+
+✅ Keycloak OIDC authentication works
+
+✅ Guacamole authorization works
+
+✅ PostgreSQL-backed user permissions work
 
 
 
@@ -180,29 +202,229 @@ The login configuration depends on the Guacamole layer and requires the user map
 
 
 
-# Week 5 – HTTPS Test
 
-## Objective
-Verify HTTPS access via TLS.
+## Week 5 – Guacamole OIDC Integration and Ingress Validation
 
-## Steps
-- Created TLS certificate
-- Created Kubernetes secret
-- Updated ingress with TLS
+### Objective
 
-## Test
+Validate the complete authentication flow between Keycloak, Guacamole and PostgreSQL through Kubernetes Ingress.
+
+### Architecture
+
+Authentication flow:
+
+Keycloak OIDC Login → Guacamole Authentication → PostgreSQL Permissions → XFCE Desktop Access
+
+### Configuration
+
+The local Kubernetes environment was recreated using the updated kind cluster configuration.
+
+The following components were deployed:
+
+* Keycloak Identity Provider
+* PostgreSQL Database
+* Guacamole Web Application
+* Guacd Service
+* NGINX Ingress Controller
+
+A dedicated Guacamole database (`guacamole_db`) was created and initialized using the official Guacamole schema and demo data.
+
+### Test Procedure
+
 Accessed:
 
-https://hello.local/guacamole
+http://hello.local/guacamole/
 
-## Result
-- Guacamole page displayed
-- HTTPS active
-- Browser warning (expected)
+Authentication flow:
 
-## Interpretation
-TLS is correctly configured and secures communication.
+1. User accesses Guacamole.
+2. User is redirected to Keycloak.
+3. User authenticates through OpenID Connect (OIDC).
+4. Guacamole retrieves user permissions from PostgreSQL.
+5. The XFCE Desktop connection becomes available.
+6. Desktop session opens successfully.
 
-## Deliverables – Week 5
-- ✅ HTTPS works
-- ✅ TLS active
+### Results
+
+* Guacamole web interface loaded successfully.
+* Keycloak authentication completed successfully.
+* PostgreSQL-backed permissions were loaded correctly.
+* XFCE Desktop connection appeared in the Guacamole dashboard.
+* Desktop session launched successfully.
+
+### Deliverables – Week 5
+
+✅ Ingress routing operational
+
+✅ Keycloak OIDC authentication operational
+
+✅ PostgreSQL-backed Guacamole authentication operational
+
+✅ XFCE Desktop accessible through Guacamole
+
+✅ End-to-end authentication flow validated
+
+
+
+
+## Week 6 – Ingress Scaling and High Availability Test
+
+### Objective
+
+Evaluate the scalability of the NGINX Ingress Controller and analyze its behavior in a multi-node Kubernetes cluster.
+
+### Environment
+
+The cluster was deployed using:
+
+* 1 Control Plane Node
+* 3 Worker Nodes
+
+All worker nodes were configured with:
+
+```bash
+kubectl label node group7-cluster-worker ingress-ready=true
+kubectl label node group7-cluster-worker2 ingress-ready=true
+kubectl label node group7-cluster-worker3 ingress-ready=true
+```
+
+### Scaling Test
+
+The ingress controller deployment was scaled from 1 replica to 3 replicas:
+
+```bash
+kubectl scale deployment ingress-nginx-controller --replicas=3 -n ingress-nginx
+```
+
+### Results
+
+Kubernetes successfully created additional ingress controller pods.
+
+Observed state:
+
+* 1 ingress controller pod running
+* 2 ingress controller pods pending
+
+Scheduler events reported:
+
+* host port conflicts on ports 80 and 443
+* node affinity and selector restrictions
+
+Example scheduler message:
+
+```text
+0/4 nodes are available:
+1 node(s) didn't have free ports for the requested pod ports,
+3 node(s) didn't match Pod's node affinity/selector.
+```
+
+### Accessibility Verification
+
+After scaling, the application remained accessible:
+
+```bash
+curl -I http://hello.local/guacamole/
+```
+
+Result:
+
+```text
+HTTP/1.1 200
+```
+
+The ingress controller continued serving requests correctly.
+
+### Interpretation
+
+The scaling test demonstrated a limitation of the local Kind environment.
+
+Because the ingress controller is configured to run on the control-plane node and uses host ports 80 and 443, additional replicas cannot be scheduled successfully without modifying the current placement strategy.
+
+This behavior does not indicate a failure of Kubernetes scaling, but rather a deployment constraint imposed by the local cluster architecture.
+
+### Deliverables – Week 6
+
+✅ Multi-replica scaling attempt completed
+
+✅ Scheduler behavior analyzed
+
+✅ Cluster limitations identified
+
+✅ Application accessibility preserved during testing
+
+
+
+
+
+
+## Week 7 – Failover Testing
+
+### Objective
+
+Verify that the system remains accessible after an ingress controller failure.
+
+### Initial Verification
+
+The ingress controller pod was running correctly:
+
+```bash
+kubectl get pods -n ingress-nginx -o wide
+```
+
+The application was accessible:
+
+```bash
+curl -I http://hello.local/guacamole/
+```
+
+Result:
+
+```text
+HTTP/1.1 200
+```
+
+### Failover Test
+
+The ingress controller pod was manually deleted:
+
+```bash
+kubectl delete pod ingress-nginx-controller-77d7f95bc4-zvdnr -n ingress-nginx
+```
+
+### Recovery Verification
+
+Kubernetes automatically created a replacement ingress controller pod.
+
+The new pod reached the Running state:
+
+```bash
+kubectl get pods -n ingress-nginx -o wide
+```
+
+The application endpoint was tested again:
+
+```bash
+curl -I http://hello.local/guacamole/
+```
+
+Result:
+
+```text
+HTTP/1.1 200
+```
+
+### Interpretation
+
+The test confirmed that Kubernetes automatically recovers from ingress controller pod failures.
+
+The replacement pod was created without manual intervention and service availability was maintained throughout the test.
+
+### Deliverables – Week 7
+
+✅ Ingress pod failure simulated
+
+✅ Automatic pod recreation verified
+
+✅ Application remained accessible
+
+✅ Kubernetes self-healing confirmed

@@ -717,10 +717,12 @@
       "clientAuthenticatorType": "client-secret",
       "secret": "**********",
       "redirectUris": [
+        "http://hello.local/guacamole/*",
         "https://hello.local/guacamole/*",
         "http://localhost:8081/guacamole/*"
       ],
       "webOrigins": [
+        "http://hello.local",
         "https://hello.local",
         "http://localhost:8081"
       ],
