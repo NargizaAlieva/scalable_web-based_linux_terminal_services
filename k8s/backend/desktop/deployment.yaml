@@ -1,3 +1,5 @@
+# Template created by Mounir for Kubernetes examples
+
 apiVersion: apps/v1
 kind: Deployment
 metadata: 
