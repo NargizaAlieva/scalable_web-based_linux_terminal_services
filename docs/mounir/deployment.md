@@ -480,4 +480,23 @@ kubectl uncordon group7-cluster-worker
 
 The node returned to normal scheduling state successfully.
 
---- 
+---
+
+# Week 7 - Deployment
+
+Updated the Kubernetes deployment manifests:
+
+- k8s/backend/guacamole/guacamole-deployment.yaml
+- k8s/backend/guacamole/guacd-deplyoment.yaml
+
+Added CPU and memory requests/limits to improve scheduling and prevent uncontrolled resource consumption.
+
+The update manifests were applied using:
+
+```bash
+kubectl apply -f k8s/backend/guacamole/guacamole-deplyoment.yaml
+kubectl apply -f k8s/backend/guacamole/guacd-deployment.yaml
+```
+
+---
+ 

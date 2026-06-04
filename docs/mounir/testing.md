@@ -678,4 +678,31 @@ Impact:
 
 ---
 
+# Week 7 - Testing
+
+Validation steps:
+
+1. Applied updated deplyoment manifests.
+2. Verified successful rollout of deployments.
+3. Checked deployment resource configuration using:
+
+```bash
+    kubectl describe deplyoment guacamole-deployment -n backend
+    kubectl describe deplyoment guacd-deployment -n backend
+```
+
+4. Confirmed all backend pods were running successfully:
+
+```bash 
+kubectl get pods -n backend
+```
+
+Result:
+
+- Guacamole deployment running successfully
+- guacd deplyoment running successfully 
+- Resource requests and limits correctly applied
+- No service interruption observed after deployment
+
+---
 

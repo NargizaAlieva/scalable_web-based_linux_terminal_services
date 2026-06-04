@@ -522,4 +522,27 @@ nc -vz postgres-service.db.svc.cluster.local 5432
 ```
 
 ---
+
+# Week 7 - Setup
+
+For resource optimization, CPU and memory requests/limits were configured for the Guacamole and guacd deployments.
+
+Configured resources:
+
+Guacamole:
+
+- CPU Request: 100m
+- CPU Limit: 500m
+- Memory Request: 256Mi
+- Memory Limit: 512Mi
+
+guacd:
+
+- CPU Request: 100m
+- CPU Limit: 300m
+- Memory Request: 128Mi
+- Memory Limit: 256Mi
+
+---
+
  
