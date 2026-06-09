@@ -428,3 +428,112 @@ The replacement pod was created without manual intervention and service availabi
 ✅ Application remained accessible
 
 ✅ Kubernetes self-healing confirmed
+
+
+
+
+
+
+## Week 8 – Entry Layer Documentation
+
+### Objective
+
+Provide complete documentation of the ingress entry layer, including routing behavior and access instructions.
+
+### Routing Diagram
+
+```text
+User Browser
+      |
+      v
+NGINX Ingress Controller
+      |
+      +----------------------+
+      |                      |
+      v                      v
+Guacamole               Keycloak
+      |                      |
+      +----------+-----------+
+                 |
+                 v
+           PostgreSQL
+                 |
+                 v
+          XFCE Desktop
+
+Routing Description
+
+The NGINX Ingress Controller acts as the single entry point to the application.
+
+Configured routes:
+
+| Host           | Path       | Destination       |
+| -------------- | ---------- | ----------------- |
+| hello.local    | /guacamole | Guacamole Service |
+| keycloak.local | /          | Keycloak Service  |
+
+
+Authentication flow:
+
+1. User accesses Guacamole through the ingress route.
+2. Guacamole redirects the user to Keycloak.
+3. Keycloak authenticates the user using OIDC.
+4. Guacamole retrieves user permissions from PostgreSQL.
+5. The user gains access to the XFCE Desktop connection.
+
+Access Instructions
+Guacamole Access
+
+Open:
+
+http://hello.local/guacamole/
+
+Demo credentials:
+
+Username: testuser
+Password: test123
+
+Keycloak Administration
+
+Start a port-forward session:
+
+kubectl port-forward -n auth service/keycloak-service 8080:8080
+
+Open:
+
+http://localhost:8080/admin/
+
+Administrator credentials:
+
+Username: admin
+Password: admin123
+
+
+Verification
+
+The following checks were performed:
+
+curl -I http://hello.local/guacamole/
+curl -I http://keycloak.local
+
+
+Results:
+
+HTTP 200 returned for Guacamole
+HTTP 308 redirect returned for Keycloak
+
+All application components were running successfully:
+
+* Ingress Controller
+* Keycloak
+* Guacamole
+* guacd
+* PostgreSQL
+* XFCE Desktop
+* Deliverables – Week 8
+
+✅ Routing diagram completed
+
+✅ Access instructions documented
+
+✅ Entry layer fully documented
