@@ -1,4 +1,3 @@
-#!/bin/bash
 set -e
 
 DESKTOP_USER=${DESKTOP_USER:-desktopuser}
