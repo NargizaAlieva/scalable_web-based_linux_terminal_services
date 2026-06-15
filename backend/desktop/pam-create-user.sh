@@ -1,3 +1,4 @@
+#!/bin/bash
 PAM_USER="$1"
 
 if [ -z "$PAM_USER" ]; then
