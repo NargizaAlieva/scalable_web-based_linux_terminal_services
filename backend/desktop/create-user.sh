@@ -1,6 +1,4 @@
 #!/bin/bash
-PAM_USER="$1"
-
 if [ -z "$PAM_USER" ]; then
     exit 0
 fi
@@ -10,7 +8,9 @@ if id "$PAM_USER" &>/dev/null; then
 fi
 
 useradd -m -s /bin/bash "$PAM_USER"
-echo "$PAM_USER:$PAM_USER" | chpasswd
+usermod -p "$(openssl passwd -1 "$PAM_USER")" "$PAM_USER"
 adduser "$PAM_USER" sudo
 cp /etc/skel/.xsession /home/"$PAM_USER"/.xsession
 chown "$PAM_USER":"$PAM_USER" /home/"$PAM_USER"/.xsession
+
+exit 0
