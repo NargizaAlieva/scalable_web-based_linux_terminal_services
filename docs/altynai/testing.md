@@ -274,3 +274,88 @@ Kubernetes automatically recreated the deleted pod to maintain the configured re
 The scaling setup demonstrates Kubernetes-based horizontal scaling and self-healing behavior.
 
 The deployment remains operational when individual Guacamole pods are removed, confirming basic high-availability capabilities.
+
+---
+
+# Week 7 – Multiple Users and Session Stability
+
+## Objective
+
+Validate that multiple users can access the system simultaneously and that sessions
+remain stable under concurrent usage.
+
+During Week 6, the Guacamole deployment was scaled manually to 3 static replicas.
+However, this approach was insufficient — static replicas do not adapt to actual load
+and do not guarantee availability when pods fail unexpectedly.
+
+In Week 7, the scaling was improved by replacing the static replica count with a
+HorizontalPodAutoscaler (HPA). This allows Kubernetes to automatically adjust the
+number of Guacamole instances based on CPU utilization, with a minimum of 2 replicas
+and a maximum of 5.
+
+Additionally, health probes (readinessProbe and livenessProbe) were added to the
+Guacamole deployment to ensure that traffic is only routed to fully started pods
+and that unresponsive pods are automatically restarted.
+
+---
+
+## Validation
+
+### 7.1 Multiple User Login Test
+
+Two separate users were created and tested simultaneously:
+
+* `testuser` — created in Keycloak and assigned desktop connection in PostgreSQL
+* `testuser2` — created in Keycloak and assigned desktop connection in PostgreSQL
+
+Both users logged in through Keycloak OIDC and accessed the XFCE desktop
+concurrently via separate browser sessions.
+
+Validation commands:
+
+```bash
+kubectl exec -it <postgres-pod> -n db -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT name FROM guacamole_entity WHERE type='USER';"
+
+kubectl exec -it <postgres-pod> -n db -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT * FROM guacamole_connection_history ORDER BY start_date DESC LIMIT 10;"
+```
+
+### 7.2 Pod Stability Test
+
+During active user sessions, one Guacamole pod was manually deleted:
+
+```bash
+kubectl delete pod <guacamole-pod> -n backend
+```
+
+Expected result:
+
+* Kubernetes automatically recreated the deleted pod
+* HPA maintained minimum 2 replicas
+* remaining pod continued serving active sessions
+
+### 7.3 HPA Status Verification
+
+```bash
+kubectl get hpa -n backend
+kubectl get pods -n backend
+```
+
+Expected result:
+
+* `guacamole-hpa` showing MINPODS: 2, MAXPODS: 5
+* all pods in Running state with READY 1/1
+
+## Result
+
+The Week 6 static scaling setup was identified as insufficient for reliable
+multi-user operation. Week 7 addressed this by introducing HPA and health probes,
+resulting in a self-healing deployment that adapts to load and recovers
+automatically from pod failures.
+
+The system successfully handled concurrent user sessions across multiple Guacamole
+replicas, confirming stable multi-user behavior and improved high-availability
+capabilities compared to the previous static approach.
