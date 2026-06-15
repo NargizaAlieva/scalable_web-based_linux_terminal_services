@@ -22,5 +22,14 @@ spec:
       containers:
         - name: guacd
           image: guacamole/guacd:latest
+          
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+
           ports:
             - containerPort: 4822

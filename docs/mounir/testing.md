@@ -678,4 +678,103 @@ Impact:
 
 ---
 
+# Week 7 - Testing
+
+Validation steps:
+
+1. Applied updated deplyoment manifests.
+2. Verified successful rollout of deployments.
+3. Checked deployment resource configuration using:
+
+```bash
+    kubectl describe deplyoment guacamole-deployment -n backend
+    kubectl describe deplyoment guacd-deployment -n backend
+```
+
+4. Confirmed all backend pods were running successfully:
+
+```bash 
+kubectl get pods -n backend
+```
+
+Result:
+
+- Guacamole deployment running successfully
+- guacd deplyoment running successfully 
+- Resource requests and limits correctly applied
+- No service interruption observed after deployment
+
+---
+
+# Week 8 - Debian Backend Testing
+
+## Objective
+
+Validate that the Debian 13 XFCE xrdp backend is running and reachable inside the Kubernetes cluster.
+
+## Pod Verification
+
+```bash
+kubectl get pods -n backend
+```
+
+Result:
+
+```text
+debian-deplyoment-... 1/1 Running
+```
+
+The Debian backend pod started successfully.
+
+## Service Verification
+
+Command:
+
+```bash
+kubectl get svc -n backend
+``` 
+
+Result:
+```text
+debian-service ClusterIP 3389/TCP
+```
+
+The Debian backend service was created successfully.
+
+## RDP Port Connectivity Test
+
+A temporary test pod was started:
+
+```bash
+
+```
+
+Inside the test pod, the RDP port was tested:
+
+```bash
+nc -vz debian-service 3389
+``` 
+
+Result:
+
+```text
+debian-service (10.96.167.139:3389) open
+``` 
+
+## Validation Result
+
+The test confirms that:
+
+* the Debian backend pod is running
+* the Kubernetes service exists
+* xrdp is reachable through the internal service
+* the backend can be used by Guacamole via RDP
+
+## Conclusion 
+
+The Debian 13 XFCE xrdp backend was successfully added and validated.
+
+This fulfills the requirement for complete Linux desktop provisioning through Guacamole.
+
+---
 

@@ -1,3 +1,5 @@
+# Template created by Mounir for Kubernetes examples
+
 apiVersion: v1
 kind: Service
 metadata:

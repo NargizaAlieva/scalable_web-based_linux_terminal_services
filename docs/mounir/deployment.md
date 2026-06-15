@@ -480,4 +480,109 @@ kubectl uncordon group7-cluster-worker
 
 The node returned to normal scheduling state successfully.
 
---- 
+---
+
+# Week 7 - Deployment
+
+Updated the Kubernetes deployment manifests:
+
+- k8s/backend/guacamole/guacamole-deployment.yaml
+- k8s/backend/guacamole/guacd-deplyoment.yaml
+
+Added CPU and memory requests/limits to improve scheduling and prevent uncontrolled resource consumption.
+
+The update manifests were applied using:
+
+```bash
+kubectl apply -f k8s/backend/guacamole/guacamole-deplyoment.yaml
+kubectl apply -f k8s/backend/guacamole/guacd-deployment.yaml
+```
+
+---
+
+# Week 8 - Debian Backend Deployment
+
+## Objective
+
+Deploy the Debian 13 XFCE xrdp backend as the terminal server layer of the project.
+
+This component represents the real desktop backend required by the project specification.
+
+## Architecture Position
+
+The Debian backend is part of the backend layer:
+
+```text
+Browser -> nginx Ingress -> Guacamole -> guacd -> Debian 13 XFCE xrdp
+```
+
+## Deployment Files
+
+```text
+backend/debian/Dockerfile
+k8s/backend/debian/debian-deployment.yaml
+k8s/backend/debian/debian-service.yaml
+```
+
+## Deployment Command
+
+Apply the Kubernetes manifests:
+
+```bash
+kubectl apply -f k8s/backend/debian/
+```
+
+## Kubernetes Deplyoment
+
+The deployment creates a Debian desktop pod using the image:
+
+```text
+debian-xfce-xrdp:latest
+```
+
+The container exposes:
+
+```text
+3389/TCP
+```
+
+## Kubernetes Service
+
+The service exposes the Debian backend internally:
+
+```text
+debian-service
+```
+
+Service type:
+
+```text
+ClusterIP
+```
+
+Port:
+
+```text
+3389/TCP
+``` 
+
+## Guacamole Connection Settings
+
+Guacamole can connect to the Debian desktop backend using RDP:
+
+```text
+Protocol: RDP
+Hostname: debian-service
+Port: 3389
+Username: desptopuser
+Password: desktoppass
+```
+
+## Result
+
+The Debian backend is deployed as a seperate Kubernetes service and provides the required Linux desktop backend for Guacamole.
+
+---
+
+
+ 

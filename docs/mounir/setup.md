@@ -522,4 +522,83 @@ nc -vz postgres-service.db.svc.cluster.local 5432
 ```
 
 ---
- 
+
+# Week 7 - Setup
+
+For resource optimization, CPU and memory requests/limits were configured for the Guacamole and guacd deployments.
+
+Configured resources:
+
+Guacamole:
+
+- CPU Request: 100m
+- CPU Limit: 500m
+- Memory Request: 256Mi
+- Memory Limit: 512Mi
+
+guacd:
+
+- CPU Request: 100m
+- CPU Limit: 300m
+- Memory Request: 128Mi
+- Memory Limit: 256Mi
+
+---
+
+# Week 8 - Debian Backend Setup
+
+## Objective
+
+The Debian backend was added to fulfill the project requirement of providing complete Linux desktops through Guacamole.
+
+The backend container is based on Debian 13 and includes:
+
+- XFCE Desktop environment 
+- xrdp remote desktop service
+- RDP access on port 3389
+
+## Docker Image
+
+The Dockerfile is located in:
+
+```text
+backend/debian/Dockerfile
+```
+
+Build the image:
+
+```bash
+docker build -t debian-xfce-xrdp:latest backend/debian/
+```
+
+Load the image into the local kind cluster:
+
+```bash
+kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
+```
+
+## Kubernetes Resources
+
+The Kubernetes manifessts are located in:
+
+```text
+k8s/backend/debian/
+``` 
+
+Required files:
+- debian-deployment.yaml
+- debian-service.yaml
+
+## Access Credentials
+
+The Debian desktop container contains a test user:
+
+```text
+Username: desktopuser
+Password: desktoppass
+```
+
+These credentials are used for RDP access through Guacamole.
+
+---
+
