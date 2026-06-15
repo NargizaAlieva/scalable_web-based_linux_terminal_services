@@ -8,7 +8,7 @@ metadata:
     tier: backend
     project: group7
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: guacamole
@@ -42,7 +42,7 @@ spec:
               value: /etc/guacamole
 
             - name: POSTGRESQL_HOSTNAME
-              value: postgres-service.db.svc.cluster.local
+              value: postgres-cluster-rw.db.svc.cluster.local
             - name: POSTGRESQL_PORT
               value: "5432"
             - name: POSTGRESQL_DATABASE

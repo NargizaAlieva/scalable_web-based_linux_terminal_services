@@ -44,7 +44,7 @@ spec:
               value: postgres
 
             - name: KC_DB_URL_HOST
-              value: postgres-service.db.svc.cluster.local
+              value: postgres-cluster-rw.db.svc.cluster.local
 
             - name: KC_DB_URL_DATABASE
               value: postgres_db
@@ -68,11 +68,11 @@ spec:
 
           resources:
             requests:
-              cpu: "100m"
-              memory: "256Mi"
-            limits:
-              cpu: "500m"
+              cpu: "200m"
               memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
 
       volumes:
         - name: keycloak-realm

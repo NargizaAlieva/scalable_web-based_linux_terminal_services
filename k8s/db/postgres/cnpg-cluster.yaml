@@ -1,0 +1,26 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-cluster
+  namespace: db
+  labels:
+    project: group7
+    tier: db
+spec:
+  instances: 3
+
+  bootstrap:
+    initdb:
+      database: postgres_db
+      owner: postgres_user
+      secret:
+        name: postgres-app-secret
+      postInitSQL:
+        - "CREATE DATABASE guacamole_db OWNER postgres_user;"
+        - "GRANT ALL PRIVILEGES ON DATABASE guacamole_db TO postgres_user;"
+
+  superuserSecret:
+    name: postgres-superuser-secret
+
+  storage:
+    size: 1Gi
