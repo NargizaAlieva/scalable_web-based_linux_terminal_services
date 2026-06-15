@@ -522,3 +522,196 @@ The validation confirms that:
 In Week 6, PostgreSQL persistence was successfully validated using a Kubernetes Persistent Volume Claim.
 
 The database now preserves authentication and configuration data independently from the PostgreSQL container lifecycle, ensuring reliable recovery after restart or redeployment.
+
+---
+
+# High-Availability Database Testing (Week 7)
+
+## Overview
+
+This section validates the high-availability behaviour and data persistence of the CloudNativePG cluster.
+
+The goal is to verify that the cluster recovers automatically from pod failures, that data is not lost during failover, and that both Keycloak and Guacamole remain connected after the migration.
+
+---
+
+## Cluster Health Verification
+
+Command:
+
+```bash
+kubectl get cluster -n db
+```
+
+Result:
+
+- `INSTANCES: 3`, `READY: 3`
+- `STATUS: Cluster in healthy state`
+- primary pod assigned correctly
+
+---
+
+## Schema Verification
+
+Verify Guacamole tables exist in `guacamole_db`:
+
+```bash
+kubectl exec -n db -it postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db -c '\dt'"
+```
+
+Result:
+
+- all Guacamole tables present (guacamole_connection, guacamole_user, etc.)
+
+Verify custom schema in `postgres_db`:
+
+```bash
+kubectl exec -n db -it postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db -c '\dt'"
+```
+
+Result:
+
+- `app_users` and `connection_config` tables present
+
+---
+
+## Replica Failure Test
+
+Test:
+
+- delete one replica pod
+
+```bash
+kubectl delete pod postgres-cluster-2 -n db
+```
+
+Watch recovery:
+
+```bash
+kubectl get pods -n db -w
+```
+
+Result:
+
+- CNPG operator automatically recreated the pod within ~30 seconds
+- cluster remained operational throughout
+- no service interruption
+
+---
+
+## Primary Failover Test
+
+Test:
+
+- identify current primary
+
+```bash
+kubectl get cluster postgres-cluster -n db -o jsonpath='{.status.currentPrimary}'
+```
+
+- delete the primary pod
+
+```bash
+kubectl delete pod postgres-cluster-1 -n db
+```
+
+Watch failover:
+
+```bash
+kubectl get cluster -n db -w
+```
+
+Result:
+
+- CNPG operator automatically promoted a replica to primary
+- cluster status returned to `Cluster in healthy state`
+- new primary assigned within ~30 seconds
+
+---
+
+## Persistence Validation
+
+Test:
+
+- insert a test record before deleting the primary pod
+
+```bash
+kubectl exec -n db -it postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db -c \"INSERT INTO app_users (username, email, role) VALUES ('test_persist', 'test@test.com', 'user');\""
+```
+
+- delete the primary pod
+
+```bash
+kubectl delete pod postgres-cluster-1 -n db
+```
+
+- after cluster recovery, verify the record still exists
+
+```bash
+kubectl exec -n db -it postgres-cluster-2 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db -c 'SELECT * FROM app_users;'"
+```
+
+Result:
+
+- test record remained present after failover
+- data stored in CNPG-managed PVCs survived pod deletion and cluster recovery
+
+---
+
+## Keycloak Connectivity Verification
+
+Command:
+
+```bash
+kubectl get pods -n auth
+```
+
+Result:
+
+- Keycloak pod is in `Running` state after redeployment with new DB hostname
+
+Verify Keycloak data in database:
+
+```bash
+kubectl exec -n db -it postgres-cluster-2 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db -c 'SELECT username FROM user_entity;'"
+```
+
+Result:
+
+- Keycloak users present in database
+- authentication data intact after migration
+
+---
+
+## Guacamole Connectivity Verification
+
+Command:
+
+```bash
+kubectl get pods -n backend
+```
+
+Result:
+
+- 3 Guacamole pods running after redeployment with new DB hostname
+
+---
+
+## Validation Results
+
+The testing confirms that:
+
+- the CNPG cluster automatically recovers from replica and primary failures
+- data is not lost during failover or pod deletion
+- Keycloak and Guacamole successfully connect to the new CNPG service endpoint
+- persistent storage functions correctly across all instances
+
+---
+
+## Summary (Week 7)
+
+In Week 7, the high-availability behaviour of the CloudNativePG cluster was successfully validated.
+
+The cluster recovers automatically from both replica and primary failures without data loss or service interruption. All components remain connected after the migration to the new database service endpoint.
+
+This confirms that the database layer meets the assignment requirement for high availability.

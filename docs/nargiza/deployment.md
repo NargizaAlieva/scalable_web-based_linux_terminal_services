@@ -395,3 +395,138 @@ In Week 6, persistent storage was successfully configured for PostgreSQL using a
 The database now stores Keycloak authentication data on persistent storage instead of only inside the container filesystem.
 
 This ensures data durability and supports reliable recovery after pod restarts.
+
+---
+
+# High-Availability PostgreSQL with CloudNativePG (Week 7)
+
+## Overview
+
+In Week 7, the single-instance PostgreSQL deployment was replaced with a high-availability cluster using the **CloudNativePG (CNPG)** operator.
+
+The assignment requires a high-availability database layer. A single-pod PostgreSQL deployment does not satisfy this requirement, as it represents a single point of failure. CloudNativePG provides automatic failover, replication, and health management natively within Kubernetes.
+
+---
+
+## CloudNativePG Operator Installation
+
+The CNPG operator was installed into the cluster using the official release manifest:
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.23/releases/cnpg-1.23.0.yaml --server-side
+```
+
+The `--server-side` flag is required due to the size of the CNPG CRD annotations, which exceed the client-side apply limit.
+
+The operator runs in the `cnpg-system` namespace and manages all `Cluster` resources across the cluster.
+
+---
+
+## Cluster Configuration
+
+The PostgreSQL cluster is defined as a `Cluster` custom resource in `k8s/db/postgres/cnpg-cluster.yaml`.
+
+Key configuration:
+
+- **Instances:** `3` (1 primary + 2 read replicas)
+- **Storage:** `1Gi` per instance (managed by CNPG via PVCs)
+- **Bootstrap:** initializes `postgres_db` as the primary database; `guacamole_db` is created via `postInitSQL`
+- **Superuser secret:** provided via a separate `kubernetes.io/basic-auth` Secret
+
+Both databases (`postgres_db` and `guacamole_db`) are hosted within the same cluster, eliminating the need for a separate database deployment for Guacamole.
+
+---
+
+## Secret Format
+
+CloudNativePG requires credentials to be stored as `kubernetes.io/basic-auth` type Secrets, not the standard `Opaque` type used previously.
+
+Two secrets are created in `k8s/db/postgres/cnpg-secret.yaml`:
+
+- `postgres-app-secret` — application user credentials (`postgres_user`)
+- `postgres-superuser-secret` — superuser credentials (`postgres`)
+
+---
+
+## Service Endpoints
+
+After the CNPG cluster is created, the operator automatically provisions the following internal services:
+
+| Service | DNS | Purpose |
+|---|---|---|
+| Read-write (primary) | `postgres-cluster-rw.db.svc.cluster.local` | Used by Keycloak and Guacamole for all writes |
+| Read-only (replicas) | `postgres-cluster-ro.db.svc.cluster.local` | Available for read-only workloads |
+
+All components that previously used `postgres-service.db.svc.cluster.local` were updated to use `postgres-cluster-rw.db.svc.cluster.local`.
+
+---
+
+## Component Updates
+
+The following deployments were updated to point to the new CNPG service:
+
+**Keycloak** (`k8s/auth/keycloak/deployment.yaml`):
+```yaml
+- name: KC_DB_URL_HOST
+  value: postgres-cluster-rw.db.svc.cluster.local
+```
+
+**Guacamole** (`k8s/backend/guacamole/guacamole-deployment.yaml`):
+```yaml
+- name: POSTGRESQL_HOSTNAME
+  value: postgres-cluster-rw.db.svc.cluster.local
+```
+
+Both deployments were restarted after updating the hostname to apply the new configuration.
+
+---
+
+## Database Schema Initialization
+
+After the cluster reached a healthy state, the required database schemas were applied manually:
+
+**Guacamole schema** applied to `guacamole_db`:
+```bash
+Get-Content sql/guacamole-initdb.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db"
+```
+
+**Custom application schema** applied to `postgres_db`:
+```bash
+Get-Content sql/init.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db"
+```
+
+The `-h 127.0.0.1` flag is required to force TCP authentication instead of Unix socket peer authentication inside the pod.
+
+---
+
+## High-Availability Validation
+
+The HA behaviour of the cluster was validated by simulating pod failures.
+
+**Replica failure test:**
+
+The pod `postgres-cluster-2` was deleted. The CNPG operator automatically recreated the pod within approximately 30 seconds. The cluster remained operational throughout.
+
+**Primary failover test:**
+
+The primary pod was deleted. The CNPG operator automatically promoted one of the replicas to primary. The cluster status was verified using:
+
+```bash
+kubectl get cluster postgres-cluster -n db
+```
+
+Result: `Cluster in healthy state`, `INSTANCES: 3`, `READY: 3`.
+
+**Persistence validation:**
+
+A test record was inserted into `app_users` before deleting the primary pod. After the cluster recovered, the record was confirmed to still exist, verifying that data stored in CNPG-managed PVCs survives pod restarts and failovers.
+
+---
+
+## Summary (Week 7)
+
+In Week 7, the PostgreSQL deployment was migrated from a single-pod deployment to a 3-instance high-availability cluster using CloudNativePG.
+
+The cluster provides automatic failover, streaming replication, and persistent storage managed entirely by the CNPG operator. Both the Keycloak and Guacamole database connections were updated to use the new CNPG service endpoint.
+
+This satisfies the assignment requirement for a high-availability database layer and significantly improves the reliability and resilience of the system.
