@@ -23,6 +23,9 @@ spec:
         - name: desktop
           image: desktop:latest
           imagePullPolicy: IfNotPresent
+          envFrom:                       
+            - secretRef:                  
+                name: desktop-secret 
           ports:
             - containerPort: 3389
           resources:
