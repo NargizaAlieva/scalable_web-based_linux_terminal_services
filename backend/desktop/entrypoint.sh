@@ -8,8 +8,6 @@ rm -f /var/run/xrdp/xrdp-sesman.pid \
 
 mkdir -p /run/xrdp /var/run/xrdp
 
-dbus-daemon --system --fork
-
 if ! id "desktopuser" &>/dev/null; then
     useradd -m -s /bin/bash desktopuser
     adduser desktopuser sudo
@@ -19,14 +17,5 @@ if ! id "desktopuser" &>/dev/null; then
 fi
 
 /usr/sbin/xrdp-sesman &
-TIMEOUT=30
-COUNT=0
-until [ -S /var/run/xrdp/xrdp-sesman.sock ]; do
-    sleep 0.5
-    COUNT=$((COUNT + 1))
-    if [ $COUNT -ge $TIMEOUT ]; then
-        echo "xrdp-sesman failed to start"
-        exit 1
-    fi
-done
+sleep 3
 exec /usr/sbin/xrdp --nodaemon
