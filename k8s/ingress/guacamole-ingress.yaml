@@ -3,6 +3,12 @@ kind: Ingress
 metadata:
   name: guacamole-ingress
   namespace: backend
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "GUACAMOLE_ROUTE"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
+    nginx.ingress.kubernetes.io/session-cookie-max-age: "172800"
+    nginx.ingress.kubernetes.io/session-cookie-expires: "172800"
 spec:
   ingressClassName: nginx
   rules:
