@@ -4,6 +4,8 @@
 
 This documentation describes how to set up the Kubernetes cluster for Group 7.
 
+Cluster foundation and deployment standards were implemented and documented by Mounir.
+
 The setup is designed to work on the required environment:
 
 - Debian 13 (amd64)
@@ -70,7 +72,7 @@ sudo mv ./kind /usr/local/bin/kind
 
 ## Create Kubernetes Cluster
 ```bash
-kind create cluster --config k8s/kind-cluster.yaml
+kind create cluster --config infra/kind-cluster.yaml
 ```
 
 ---
@@ -81,17 +83,14 @@ kubectl get nodes
 kubectl get pods -A
 ```
 Expected:
-- 3 nodes (1 control-plane, 2 workers)
+- 4 nodes (1 control-plane, 3 workers)
 - system pods running
 
 ---
 
 ## Namespace Setup
 ```bash
-kubectl create namespace ingress
-kubectl create namespace backend
-kubectl create namespace auth
-kubectl create namespace db
+kubectl apply -f k8s/namespaces.yaml
 ```
 
 Verify:
@@ -102,6 +101,14 @@ kubectl get namespaces
 ---
 
 # Week 2 - Cluster Configuration & Templates
+
+For the complete reproducible Debian 13 deployment flow, see:
+
+- `docs/mounir/reproducible-debian13-deployment.md`
+
+For the Mounir grading evidence matrix, see:
+
+- `docs/mounir/mounir-requirements-matrix.md`
 
 ## Repository Structure
 
@@ -601,4 +608,3 @@ Password: desktoppass
 These credentials are used for RDP access through Guacamole.
 
 ---
-

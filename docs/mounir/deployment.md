@@ -4,6 +4,8 @@
 
 This document describes how to deploy resources into the Kubernetes cluster.
 
+Cluster foundation and deployment standards were implemented and documented by Mounir.
+
 ---
 
 ## Cluster Startup
@@ -14,10 +16,7 @@ Ensure the cluster is running:
 
 ## Apply Namespace Configuration
 ```bash
-kubectl create namespace ingress
-kubectl create namespace backend
-kubectl create namespace auth
-kubectl create namespace db
+kubectl apply -f k8s/namespaces.yaml
 ```
 
 ---
@@ -134,7 +133,7 @@ k8s/base/examples/test-backend.yaml
 
 Command:
 ```bash
-kubectl apply -f k8s/examples/test-backend.yaml
+kubectl apply -f k8s/base/examples/test-backend.yaml
 ```
 
 Description:
