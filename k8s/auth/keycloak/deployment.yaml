@@ -1,6 +1,6 @@
 apiVersion: apps/v1
 kind: Deployment
-metadata: 
+metadata:
   name: keycloak-deployment
   namespace: auth
   labels:
@@ -8,7 +8,6 @@ metadata:
     tier: auth
     project: group7
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: keycloak
@@ -19,11 +18,12 @@ spec:
         tier: auth
         project: group7
     spec:
+      serviceAccountName: keycloak-sa
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.0
           args:
-            - start-dev
+            - start
             - --import-realm
           ports:
             - containerPort: 8080
@@ -61,6 +61,23 @@ spec:
                   name: keycloak-secret
                   key: KC_DB_PASSWORD
 
+            - name: KC_CACHE
+              value: ispn
+
+            - name: KC_CACHE_STACK
+              value: kubernetes
+
+            - name: JAVA_OPTS_APPEND
+              value: "-Djgroups.dns.query=keycloak-headless.auth.svc.cluster.local"
+
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+
+            - name: KC_HTTP_ENABLED
+              value: "true"
+
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
           volumeMounts:
             - name: keycloak-realm
               mountPath: /opt/keycloak/data/import/group7-realm.json
