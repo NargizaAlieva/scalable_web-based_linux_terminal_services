@@ -9,18 +9,20 @@ RUN apt-get update && apt-get install -y \
     dbus-x11 \
     sudo \
     openssl \
+    libpam-modules \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 RUN echo "startxfce4" > /etc/skel/.xsession
 
 COPY create-user.sh /usr/local/bin/create-user.sh
-RUN chmod +x /usr/local/bin/create-user.sh
+RUN sed -i 's/\r$//' /usr/local/bin/create-user.sh && chmod +x /usr/local/bin/create-user.sh
 
-RUN echo "session optional pam_exec.so /usr/local/bin/create-user.sh" >> /etc/pam.d/xrdp-sesman
+COPY xrdp-sesman /etc/pam.d/xrdp-sesman
+RUN sed -i 's/\r$//' /etc/pam.d/xrdp-sesman
 
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
 EXPOSE 3389
 
