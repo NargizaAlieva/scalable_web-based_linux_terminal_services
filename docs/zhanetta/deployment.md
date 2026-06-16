@@ -5,7 +5,7 @@
 This document describes how to deploy the desktop backend into the Kubernetes cluster.
 
 
-The desktop backend provides containerized Linux desktop environments that will later be accessed through the Guacamole service.
+The desktop backend provides containerized Linux desktop environments (Debian 13 + XFCE + xrdp) that are accessed through Apache Guacamole via a web browser.
 
 ---
 
@@ -13,11 +13,11 @@ The desktop backend provides containerized Linux desktop environments that will 
 
 The desktop backend consists of:
 
-- Desktop container (Debian 13 + XFCE + xrdp)
-- Kubernetes Deployment
-- Kubernetes Service
-
-The container provides the runtime environment, while Kubernetes manages its execution and networking.
+- Custom Docker image (Debian 13 + XFCE + xrdp)
+- Kubernetes Deployment (3 replicas minimum)
+- Kubernetes Service (ClusterIP on port 3389)
+- Horizontal Pod Autoscaler (HPA)
+- Kubernetes Secret (desktop credentials)
 
 ---
 
@@ -26,6 +26,10 @@ The container provides the runtime environment, while Kubernetes manages its exe
 The desktop backend is deployed in the dedicated namespace:
 
 - backend → desktop container
+
+```bash
+kubectl get namespace backend
+```
 
 This ensures logical separation from other system components such as ingress, authentication, and database services.
 
@@ -44,48 +48,116 @@ The Deployment ensures that the desktop container is running, while the Service 
 
 ## Files
 
-The following Kubernetes manifests are used:
+### Docker image source
 
-- `k8s/backend/desktop/deployment.yaml`
-- `k8s/backend/desktop/service.yaml`
+- `backend/desktop/Dockerfile` — image definition
+- `backend/desktop/entrypoint.sh` — container startup script (starts dbus and xrdp)
+- `backend/desktop/create-user.sh` — PAM script for dynamic Linux user creation
+- `backend/desktop/xrdp-sesman` — PAM configuration for xrdp session manager
+
+### Kubernetes manifests
+
+- `k8s/backend/desktop/deployment.yaml` — Deployment with 3 replicas, health probes, resource limits
+- `k8s/backend/desktop/service.yaml` — ClusterIP Service on port 3389
+- `k8s/backend/desktop/desktop-hpa.yaml` — HPA (min 3, max 5 replicas)
+- `k8s/backend/desktop/desktop-secret.yaml` — Secret for desktop user password
 
 ---
 
 ## Deployment Steps
 
-Apply the resources:
+### Step 1 — Build the Docker image
+
+```bash
+docker build -t desktop:latest backend/desktop/
+```
+
+### Step 2 — Load the image into the kind cluster
+
+```bash
+kind load docker-image desktop:latest --name group7-cluster
+```
+
+### Step 3 — Apply the Secret
+
+```bash
+kubectl apply -f k8s/backend/desktop/desktop-secret.yaml
+```
+
+### Step 4 — Apply the Deployment and Service
 
 ```bash
 kubectl apply -f k8s/backend/desktop/deployment.yaml
 kubectl apply -f k8s/backend/desktop/service.yaml
 ```
----
 
-## Verification
-
-Check if the desktop backend is running:
+### Step 5 — Apply the HPA
 
 ```bash
-kubectl get pods -n backend
-kubectl get services -n backend
+kubectl apply -f k8s/backend/desktop/desktop-hpa.yaml
+```
+
+### Step 6 — Verify deployment
+
+```bash
+kubectl get pods -n backend -l app=desktop -o wide
+kubectl get svc -n backend
+kubectl get hpa -n backend
+```
+
+Expected result:
+- 3 pods in `Running` state, each on a different worker node
+- `desktop-service` visible on port 3389
+- HPA showing `MINPODS: 3`, `MAXPODS: 5`
+
+---
+
+## Resource Configuration
+
+Each desktop container is configured with the following CPU and memory limits:
+
+```yaml
+requests:
+  cpu: "500m"
+  memory: "512Mi"
+limits:
+  cpu: "1000m"
+  memory: "1Gi"
 ```
 
 ---
 
-## Image Build
+## Health Checks
 
-Before deploying the desktop backend, the Docker image must be built locally.
+The deployment includes two health probes on port 3389:
 
-Command:
+- `readinessProbe` — ensures traffic is only sent to pods where xrdp is ready
+- `livenessProbe` — automatically restarts the pod if xrdp stops responding
+
+---
+
+## Dynamic User Provisioning
+
+Users are created automatically at login time via PAM. When a user connects through Guacamole, xrdp calls the PAM session script `create-user.sh`, which creates a Linux account if it does not already exist.
+
+This means no users are hardcoded in the image. Any user authenticated through Keycloak will automatically receive a Linux account on first login.
+
+---
+
+## Scaling
+
+### Manual scaling
+
 ```bash
-docker build -t desktop:latest backend/desktop/
+kubectl scale deployment desktop-deployment --replicas=5 -n backend
 ```
 
-For a kind cluster, the image must be loaded into the cluster:
+### Automatic scaling (HPA)
 
-Command:
+The HPA automatically scales between 3 and 5 replicas based on CPU utilization. When average CPU across pods exceeds 70%, a new pod is added automatically.
+
 ```bash
-kind load docker-image desktop:latest --name group7-cluster
+kubectl get hpa -n backend
 ```
 
 ---
@@ -96,16 +168,11 @@ The desktop backend is exposed internally through the Kubernetes service `deskto
 
 Guacamole connects to the desktop backend using the RDP protocol.
 
-Connection parameters:
+Connection parameters used by Guacamole:
 
 - Protocol: RDP
-- Hostname: desktop-service
-- Port: 3389
-- Username: desktopuser
-
-If Guacamole runs outside the `backend` namespace, the full internal DNS name can be used:
-
-desktop-service.backend.svc.cluster.local
+- Hostname: `desktop-service.backend.svc.cluster.local`
+- Port: `3389`
 
 Connection flow:
 
@@ -124,7 +191,9 @@ kubectl run rdp-test --image=busybox -n backend -it --rm -- sh
 
 Inside the container:
 
+```bash
 nc -zv desktop-service 3389
+```
 
 Expected result:
 
@@ -138,27 +207,14 @@ It is reachable internally through `desktop-service` on port 3389 and can be use
 
 ---
 
-## Scaling Capability
-
-The desktop backend supports horizontal scaling through Kubernetes Deployments.
-
-Scaling can be performed dynamically using:
-
-```bash
-kubectl scale deployment desktop-deployment --replicas=<count> -n backend
-```
-
-During validation, the backend was successfully scaled from:
-- 1 → 3 replicas
-- 3 → 5 replicas
-
-The Kubernetes service automatically updated backend endpoints and continued routing traffic correctly during scaling operations.
-
----
-
 ## Recovery Behavior
 
 Kubernetes automatically restores deleted desktop backend pods in order to maintain the desired replica count defined by the Deployment.
+
+```bash
+kubectl delete pod <pod-name> -n backend
+kubectl get pods -n backend -l app=desktop
+```
 
 During testing:
 - deleted pods were recreated automatically
@@ -166,33 +222,3 @@ During testing:
 - Guacamole desktop sessions remained functional after recovery operations
 
 This confirms stable runtime behavior and recovery capability of the backend layer.
-
----
-
-## Resource Configuration
-
-The desktop backend deployment defines CPU and memory requests and limits for each desktop container.
-
-Current resource configuration:
-
-```yaml
-requests:
-  cpu: "100m"
-  memory: "128Mi"
-limits:
-  cpu: "500m"
-  memory: "512Mi"
-```
-
-The configuration was verified using:
-
-```bash
-kubectl describe deployment desktop-deployment -n backend
-```
-
-Result:
-
-- resource requests and limits are applied to the desktop backend container
-- Kubernetes can schedule desktop pods based on defined minimum resource requirements
-- memory and CPU usage are limited per container
-- the desktop backend remains horizontally scalable with the configured resource limits
