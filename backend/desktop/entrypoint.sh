@@ -8,6 +8,23 @@ rm -f /var/run/xrdp/xrdp-sesman.pid \
 
 mkdir -p /run/xrdp /var/run/xrdp
 
+if ! id "desktopuser" &>/dev/null; then
+    useradd -m -s /bin/bash desktopuser
+    adduser desktopuser sudo
+    usermod -p "$(openssl passwd -6 "${DESKTOP_PASSWORD:-changeme}")" desktopuser
+    cp /etc/skel/.xsession /home/desktopuser/.xsession
+    chown desktopuser:desktopuser /home/desktopuser/.xsession
+fi
+
 /usr/sbin/xrdp-sesman &
-sleep 2
+TIMEOUT=30
+COUNT=0
+until [ -S /var/run/xrdp/xrdp-sesman.sock ]; do
+    sleep 0.5
+    COUNT=$((COUNT + 1))
+    if [ $COUNT -ge $TIMEOUT ]; then
+        echo "xrdp-sesman failed to start"
+        exit 1
+    fi
+done
 exec /usr/sbin/xrdp --nodaemon

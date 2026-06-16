@@ -8,8 +8,7 @@ if id "$PAM_USER" &>/dev/null; then
 fi
 
 useradd -m -s /bin/bash "$PAM_USER"
-usermod -p "$(openssl passwd -1 "$PAM_USER")" "$PAM_USER"
-adduser "$PAM_USER" sudo
+usermod -p "$(openssl passwd -6 "$PAM_USER")" "$PAM_USER"
 cp /etc/skel/.xsession /home/"$PAM_USER"/.xsession
 chown "$PAM_USER":"$PAM_USER" /home/"$PAM_USER"/.xsession
 

@@ -46,3 +46,4 @@ spec:
               port: 3389
             initialDelaySeconds: 30
             periodSeconds: 10
+            failureThreshold: 3
