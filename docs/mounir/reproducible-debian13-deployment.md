@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This guide describes how to reproduce the Kubernetes foundation for Topic 4.2 on a fresh Debian 13 amd64 host. It focuses on Mounir responsibilities: cluster foundation, namespace management, deployment standards, DNS validation, internal networking, scaling foundation and cluster-level testing.
+This guide documents the deployment path that was corrected for the Group 7 Kubernetes setup. Earlier instructions pointed to files that were no longer in the documented location, for example the cluster configuration was described as `k8s/kind-cluster.yaml` although the repository uses `infra/kind-cluster.yaml`.
 
-Cluster foundation and deployment standards were implemented and documented by Mounir.
+The guide focuses on the cluster foundation work: creating the multi-node kind cluster, applying the shared namespaces, installing required cluster dependencies, loading local images into kind and running the validation scripts from `scripts/`.
 
 ## Prerequisites
 
@@ -25,9 +25,7 @@ sudo apt update
 sudo apt install -y ca-certificates curl gnupg git
 ```
 
-Expected result:
-
-- Package installation completes without errors.
+This installs the basic tools needed before Docker, kubectl and kind are added.
 
 ## Install Docker Engine
 
@@ -54,10 +52,7 @@ docker run --rm hello-world
 docker version
 ```
 
-Expected result:
-
-- `hello-world` runs successfully.
-- Docker client and server versions are shown.
+The important check is that Docker works for the user account after logging in again. If `docker run --rm hello-world` still requires `sudo`, the group membership has not been applied yet.
 
 ## Install kubectl
 
@@ -73,9 +68,7 @@ Verification:
 kubectl version --client
 ```
 
-Expected result:
-
-- kubectl prints a client version.
+This only verifies the local client. The Kubernetes API check happens after the kind cluster has been created.
 
 ## Install kind
 
@@ -91,9 +84,7 @@ Verification:
 kind version
 ```
 
-Expected result:
-
-- kind prints its installed version.
+The `kind` binary is required because the repository provides a kind-specific multi-node cluster file in `infra/kind-cluster.yaml`.
 
 ## Clone the Repository
 
@@ -104,10 +95,7 @@ cd 20261_group_07
 
 Replace `<repository-url>` with the project repository URL.
 
-Expected result:
-
-- The repository is available locally.
-- The working directory contains `README.md`, `infra/`, `k8s/`, `docs/` and `scripts/`.
+After cloning, the working directory must contain `README.md`, `infra/`, `k8s/`, `docs/` and `scripts/`. These paths are used directly by the deployment and validation commands below.
 
 ## Create the Multi-Node Cluster
 
@@ -140,7 +128,7 @@ Expected result:
 
 ## Install CloudNativePG
 
-The PostgreSQL database manifests use the CloudNativePG `Cluster` custom resource. Install the operator before applying database manifests.
+The PostgreSQL database manifests use the CloudNativePG `Cluster` custom resource. This step is required because `k8s/db/postgres/cnpg-cluster.yaml` uses `apiVersion: postgresql.cnpg.io/v1`; applying it before the operator is installed would fail because the CRD is missing.
 
 ```bash
 kubectl apply --server-side -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.25/releases/cnpg-1.25.0.yaml
@@ -155,6 +143,8 @@ Expected result:
 
 The repository contains Debian-based desktop images. Mounir does not own the desktop runtime, but the local images must be available in kind for reproducible cluster validation.
 
+Two image names appear in the repository: `backend/debian/Dockerfile` builds `debian-xfce-xrdp:latest`, while `k8s/backend/desktop/deployment.yaml` expects `desktop:latest`. Loading both images avoids `ImagePullBackOff` during a clean kind deployment.
+
 ```bash
 docker build -t debian-xfce-xrdp:latest backend/debian
 kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
@@ -167,11 +157,7 @@ docker build -t desktop:latest backend/desktop
 kind load docker-image desktop:latest --name group7-cluster
 ```
 
-Expected result:
-
-- Docker builds the images successfully.
-- kind loads the images into the cluster.
-- Backend pods do not fail with `ImagePullBackOff`.
+Check the backend pods after deployment with `kubectl get pods -n backend`. Image-related failures usually show up as `ImagePullBackOff` or `ErrImagePull`.
 
 ## Deploy Project Resources
 
@@ -186,6 +172,8 @@ kubectl apply -f k8s/backend/debian/
 kubectl apply -f k8s/ingress/
 ```
 
+The order matters. Namespaces are created first through `k8s/namespaces.yaml`. CloudNativePG is installed before `k8s/db/postgres/`, and backend images are loaded before the desktop deployments are applied.
+
 Verification:
 
 ```bash
@@ -194,15 +182,11 @@ kubectl get svc -A
 kubectl get endpoints -A
 ```
 
-Expected result:
-
-- Pods eventually reach `Running` or `Completed`.
-- Services are created in their intended namespaces.
-- Services used by deployed workloads have endpoints.
+Use the endpoint output to check whether Services actually select pods. For example, `guacamole-service`, `guacd`, `desktop-service`, `keycloak-service` and `postgres-cluster-rw` should have endpoints once their workloads are running.
 
 ## Initialize Guacamole Database When Required
 
-The SQL files are located in the `sql/` directory.
+The SQL files are located in the `sql/` directory. This was corrected because the deployment instructions previously referred to SQL files under `k8s/db/postgres/`, which does not match the repository layout.
 
 ```bash
 kubectl get pods -n db
@@ -225,7 +209,7 @@ Expected result:
 ./scripts/smoke-test.sh
 ```
 
-Expected result:
+The smoke test checks the parts of the cluster foundation that should be visible after deployment:
 
 - Kubernetes API is reachable.
 - Required namespaces exist.
@@ -239,10 +223,16 @@ Expected result:
 ./scripts/dns-test.sh
 ```
 
-Expected result:
+The DNS test uses the service names configured in the Kubernetes manifests:
 
-- Kubernetes DNS resolves deployed service names from the `backend` namespace.
-- Services that are not deployed are reported as skipped instead of causing false failures.
+- `guacamole-service.backend.svc.cluster.local`
+- `guacd.backend.svc.cluster.local`
+- `desktop-service.backend.svc.cluster.local`
+- `debian-service.backend.svc.cluster.local`
+- `keycloak-service.auth.svc.cluster.local`
+- `postgres-cluster-rw.db.svc.cluster.local`
+
+Services that are not deployed are reported as skipped instead of causing false failures. This is intentional because `debian-service` and `desktop-service` may not both be active in every local test run.
 
 ### Cluster Test
 
@@ -250,7 +240,7 @@ Expected result:
 ./scripts/cluster-test.sh
 ```
 
-Expected result:
+The cluster test applies or reuses the scaling example in `k8s/base/examples/`, then verifies:
 
 - The cluster has at least four nodes.
 - The scaling test Deployment can scale to three replicas.
