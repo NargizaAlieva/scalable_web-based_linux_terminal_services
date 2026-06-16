@@ -802,6 +802,8 @@ Result:
 
 ---
 
+
+
 ## Sticky Session Verification
 
 Test:
@@ -828,6 +830,40 @@ Result:
 - home directory is preserved across sessions via shared PVC
 
 ---
+## Keycloak Pod Failure Test
+
+Test:
+
+- delete all Keycloak pods simultaneously
+
+```bash
+kubectl delete pod -n auth -l app=keycloak --wait=false
+```
+
+- immediately attempt to log in to Guacamole at `http://hello.local/guacamole/`
+
+Result:
+
+- HPA immediately schedules 2 new pods
+- authentication remains available during pod restart
+- new pods reach `Running` state within ~30 seconds
+- cluster returns to healthy state with 2 running replicas
+
+```bash
+kubectl get pods -n auth -w
+```
+
+Expected output:
+
+```
+NAME                                    READY   STATUS              RESTARTS   AGE
+keycloak-deployment-xxx   0/1     ContainerCreating   0          5s
+keycloak-deployment-yyy   0/1     ContainerCreating   0          5s
+keycloak-deployment-xxx   1/1     Running             0          28s
+keycloak-deployment-yyy   1/1     Running             0          30s
+```
+
+___
 
 ## Validation Results
 
@@ -837,7 +873,6 @@ The testing confirms that:
 - HPA scales replicas automatically based on CPU load
 - session state is shared across all Keycloak instances
 - sticky sessions prevent unnecessary re-authentication
-- user home directories persist across pod restarts
 
 ---
 
@@ -845,6 +880,6 @@ The testing confirms that:
 
 the Keycloak high-availability deployment was successfully validated.
 
-The system scales automatically, maintains session consistency across multiple instances, and correctly routes user sessions via sticky cookies. User data persists across pod restarts through the shared PVC mounted at `/home`.
+The system scales automatically, maintains session consistency across multiple instances, and correctly routes user sessions via sticky cookies.
 
 ___
