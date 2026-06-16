@@ -2,93 +2,115 @@
 
 ## Overview
 
-This document describes the architectural role and internal structure of the desktop backend layer in the project.
+This document describes the architectural role and internal structure of the desktop backend layer.
 
-The desktop backend layer provides the Linux-based runtime environment in which remote desktop sessions are executed.
+The desktop backend provides the Linux-based runtime environment in which remote desktop sessions are executed. Users access full XFCE desktop environments through a web browser via Apache Guacamole and xrdp.
+
+---
 
 ## Role in System Architecture
 
-Within the overall system, the desktop backend layer is responsible for:
+The desktop backend layer is responsible for:
 
-* providing containerized Linux desktop environments
-* exposing remote desktop access through xrdp
-* serving as the runtime target for Guacamole connections
-* supporting future multi-instance desktop deployment
+- providing containerized Linux desktop environments based on Debian 13
+- exposing remote desktop access through xrdp on port 3389
+- serving as the runtime target for Guacamole RDP connections
+- supporting multiple concurrent users through horizontal scaling
+- creating Linux user accounts dynamically via PAM at login time
 
-This makes the desktop backend a core execution layer of the system, where user desktop sessions actually run.
+---
 
 ## Component Structure
 
-The desktop backend currently consists of the following main components:
+### Docker Image
 
-### Desktop Container Image
+The custom Docker image is built from `backend/desktop/Dockerfile` and includes:
 
-The desktop container image is based on Debian 13 and includes:
+- Debian 13 as the base operating system
+- XFCE as the desktop environment
+- xrdp as the remote desktop server
+- dbus for inter-process communication required by XFCE
+- openssl for secure password hashing
+- PAM modules for authentication and dynamic user creation
 
-* XFCE as the desktop environment
-* xrdp as the remote desktop access service
-* supporting runtime configuration for desktop sessions
+Supporting files:
 
-This image defines the software environment used for remote Linux desktop access.
+- `backend/desktop/entrypoint.sh` — starts dbus and xrdp at container startup
+- `backend/desktop/create-user.sh` — PAM session script that creates Linux users dynamically
+- `backend/desktop/xrdp-sesman` — PAM configuration for the xrdp session manager
 
 ### Kubernetes Deployment
 
-The Deployment manages the lifecycle of desktop backend pods inside the Kubernetes cluster.
+The Deployment manages the lifecycle of desktop pods with:
 
-It ensures that the required desktop container is created and maintained.
+- minimum 3 replicas always running
+- pods distributed across different worker nodes
+- readiness and liveness probes on port 3389
+- CPU and memory resource limits per container
+- credentials injected from Kubernetes Secret
 
 ### Kubernetes Service
 
-The Service provides stable internal access to the desktop backend.
+The ClusterIP Service `desktop-service` provides stable internal access to the desktop backend on port 3389. It load balances RDP connections across all running desktop pods.
 
-It allows other system components, especially Guacamole, to communicate with the desktop container through Kubernetes networking.
+### Horizontal Pod Autoscaler (HPA)
+
+The HPA automatically scales the number of desktop pods between 3 and 5 based on CPU utilization. When average CPU across pods exceeds 70%, a new pod is added automatically.
+
+### Kubernetes Secret
+
+The Secret `desktop-secret` stores the desktop user password and injects it into containers at runtime via environment variables. No credentials are hardcoded in the image.
+
+---
+
+## File Structure
+
+`backend/desktop/Dockerfile`          — image definition
+
+`backend/desktop/entrypoint.sh`       — container startup script
+
+`backend/desktop/create-user.sh`      — PAM dynamic user creation script
+
+`backend/desktop/xrdp-sesman`         — PAM configuration for xrdp
+
+`k8s/backend/desktop/deployment.yaml`   — Deployment (3 replicas, probes, resource limits)
+
+`k8s/backend/desktop/service.yaml`      — ClusterIP Service on port 3389
+
+`k8s/backend/desktop/desktop-hpa.yaml`  — HPA (min 3, max 5 replicas)
+
+`k8s/backend/desktop/desktop-secret.yaml` — Secret for desktop credentials
+
+All resources are deployed into the `backend` namespace.
+
+---
 
 ## Communication Flow
+Browser → Nginx Ingress → Guacamole → guacd → desktop-service (ClusterIP, port 3389) → Desktop pod (xrdp → XFCE session)
 
-The system communication flow is defined as:
+The desktop backend does not interact with the browser directly. All access is mediated through Guacamole and guacd.
 
-Browser → Ingress → Guacamole → guacd → Desktop Backend
-
-Guacamole acts as a gateway between the browser and the desktop backend.
-
-The `guacd` daemon handles the RDP connection to the desktop container on port 3389.
-
-The desktop backend does not interact with the browser directly.
-
+---
 
 ## Separation of Responsibilities
 
-The architecture separates responsibilities clearly:
+| Layer | Responsibility |
+|-------|---------------|
+| Desktop backend (this layer) | Linux desktop runtime, xrdp, user sessions |
+| Guacamole | Browser-based access, RDP gateway |
+| Ingress | External traffic routing |
+| Keycloak | User authentication |
+| PostgreSQL | Session and user data persistence |
 
-* the desktop backend provides the actual Linux desktop runtime
-* Guacamole manages browser-based access and user session entry
-* ingress handles external request routing
-* other layers such as authentication and database services support identity and persistence
+---
 
-This separation improves modularity, maintainability, and scalability of the system.
+## Scalability
 
-## Kubernetes-Oriented Structure
+The desktop backend fulfills the linear scalability requirement for Layer 4:
 
-For deployment inside Kubernetes, the desktop backend is organized using:
+- baseline: 3 pods always running
+- manual scaling: `kubectl scale deployment desktop-deployment --replicas=5 -n backend`
+- automatic scaling: HPA adds pods when CPU exceeds 70%
+- maximum: 5 pods
 
-* one Dockerfile for the desktop container image
-* one Deployment for managing desktop backend pods
-* one Service for internal communication
-
-These resources are placed in:
-
-* `k8s/backend/desktop/`
-
-and deployed into the:
-
-* `backend` namespace
-
-This structure keeps the desktop backend isolated from ingress, authentication, and database layers while maintaining clear integration points.
-
-## Result of Week 2
-
-At the end of Week 2, the structure of the desktop backend layer has been fully defined and successfully implemented within the Kubernetes environment.
-
-The runtime role of the desktop backend, its communication path with the Guacamole layer, and its Kubernetes resource structure have been validated.
-
-This confirms that the desktop backend is operational and ready for further integration and scaling in the next stages of the project.
+Each pod runs independently on a separate worker node, allowing multiple users to work concurrently without interference.
