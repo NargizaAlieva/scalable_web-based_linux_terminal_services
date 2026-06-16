@@ -1,0 +1,35 @@
+name: Repository Validation
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts
+        run: |
+          set -eu
+          find scripts -type f -name "*.sh" -print -exec bash -n {} \;
+
+      - name: Validate Kubernetes YAML files
+        run: |
+          set -eu
+          ruby -e 'require "yaml"; files = ["k8s/namespaces.yaml"] + Dir["k8s/base/**/*.yaml"].sort; files.each { |f| YAML.load_stream(File.read(f)); puts "valid yaml: #{f}" }'
+
+      - name: Verify README deployment paths
+        run: |
+          set -eu
+          test -f infra/kind-cluster.yaml
+          test -f k8s/namespaces.yaml
+          test -f k8s/base/templates/deployment.yaml
+          test -f k8s/base/templates/service.yaml
+          test -f scripts/smoke-test.sh
+          test -f scripts/dns-test.sh
+          test -f scripts/cluster-test.sh
+          test -f docs/mounir/reproducible-debian13-deployment.md
+          test -f docs/mounir/mounir-requirements-matrix.md
