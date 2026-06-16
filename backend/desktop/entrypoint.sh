@@ -8,6 +8,8 @@ rm -f /var/run/xrdp/xrdp-sesman.pid \
 
 mkdir -p /run/xrdp /var/run/xrdp
 
+dbus-daemon --system --fork
+
 if ! id "desktopuser" &>/dev/null; then
     useradd -m -s /bin/bash desktopuser
     adduser desktopuser sudo
