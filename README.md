@@ -21,7 +21,17 @@ The system consists of the following layers:
 - Database layer: PostgreSQL via CloudNativePG
 - Backend layer: Debian 13, XFCE and xrdp desktop containers
 
-Cluster foundation and deployment standards were implemented and documented by Mounir. This includes the multi-node kind cluster configuration, namespace standards, reusable deployment templates, service templates, DNS validation and cluster-level test scripts.
+## Team Responsibilities
+
+The project is divided into architectural layers with dedicated ownership. Each layer is documented separately and integrated through Kubernetes Services, DNS-based service discovery and shared deployment standards.
+
+| Contributor | Responsibility Area | Key Contributions |
+| --- | --- | --- |
+| Mounir | Cluster foundation and deployment standards | Multi-node kind cluster, namespaces, reusable Deployment/Service templates, labels/selectors, DNS validation, cluster-level test scripts and reproducibility documentation. |
+| Faby | Ingress, load balancing and external access | NGINX Ingress concepts, routing configuration, Guacamole browser route, ingress access tests and load-balancing documentation. |
+| Altynai | Guacamole layer and session access integration | Guacamole and guacd deployment documentation, browser access flow, Keycloak/OIDC integration, PostgreSQL-backed permissions and desktop backend connectivity. |
+| Zhanetta | Desktop backend and runtime environment | Debian 13 desktop container, XFCE, xrdp, Kubernetes desktop Deployment/Service, Guacamole RDP integration, scaling and recovery validation. |
+| Nargiza | Identity, database and persistence | Keycloak, PostgreSQL, database schema/validation, persistence concepts, authentication flow and Keycloak-Guacamole integration documentation. |
 
 ## Technology Stack
 
@@ -85,7 +95,9 @@ sql/
 
 ## Documentation
 
-The most relevant documentation for Mounir's cluster foundation contribution is:
+Project documentation is organized by architecture layer and responsibility area.
+
+### Cluster Foundation and Deployment Standards
 
 - [Mounir requirements matrix](docs/mounir/mounir-requirements-matrix.md)
 - [Reproducible Debian 13 deployment guide](docs/mounir/reproducible-debian13-deployment.md)
@@ -94,17 +106,52 @@ The most relevant documentation for Mounir's cluster foundation contribution is:
 - [Cluster testing documentation](docs/mounir/testing.md)
 - [Project structure documentation](docs/mounir/structure.md)
 
-## Quick Start on Debian 13
+### Ingress and External Access
 
-### 1. Install Required Tools
+- [Faby deployment documentation](docs/faby/deployment.md)
+- [Faby setup documentation](docs/faby/setup.md)
+- [Faby testing documentation](docs/faby/testing.md)
+- [Faby installation notes](docs/faby/installation.md)
 
-Install Docker Engine, kubectl and kind as described in:
+### Guacamole Access Layer
+
+- [Altynai deployment documentation](docs/altynai/deployment.md)
+- [Altynai setup documentation](docs/altynai/setup.md)
+- [Altynai structure documentation](docs/altynai/structure.md)
+- [Altynai testing documentation](docs/altynai/testing.md)
+
+### Desktop Backend Layer
+
+- [Zhanetta deployment documentation](docs/zhanetta/deployment.md)
+- [Zhanetta setup documentation](docs/zhanetta/setup.md)
+- [Zhanetta structure documentation](docs/zhanetta/structure.md)
+- [Zhanetta testing documentation](docs/zhanetta/testing.md)
+
+### Identity, Database and Persistence
+
+- [Nargiza deployment documentation](docs/nargiza/deployment.md)
+- [Nargiza setup documentation](docs/nargiza/setup.md)
+- [Nargiza structure documentation](docs/nargiza/structure.md)
+- [Nargiza testing documentation](docs/nargiza/testing.md)
+
+### Integration Flow
 
 ```text
-docs/mounir/reproducible-debian13-deployment.md
+Browser
+  -> NGINX Ingress
+  -> Guacamole
+  -> Keycloak / PostgreSQL
+  -> guacd
+  -> Debian XFCE xrdp desktop backend
 ```
 
-Verify the tools:
+Internal communication is based on Kubernetes Services and DNS names. The shared cluster foundation, namespaces, templates and validation scripts are documented in the Mounir cluster foundation documentation.
+
+## Quick Start on Debian 13
+
+For complete tool installation and reproducibility details, see [docs/mounir/reproducible-debian13-deployment.md](docs/mounir/reproducible-debian13-deployment.md).
+
+### 1. Verify Required Tools
 
 ```bash
 docker version
@@ -122,11 +169,6 @@ Expected result:
 
 ```bash
 kind create cluster --config infra/kind-cluster.yaml
-```
-
-Verify the cluster:
-
-```bash
 kubectl get nodes -o wide
 ```
 
@@ -140,11 +182,6 @@ Expected result:
 
 ```bash
 kubectl apply -f k8s/namespaces.yaml
-```
-
-Verify:
-
-```bash
 kubectl get namespaces ingress backend auth db
 ```
 
@@ -198,22 +235,17 @@ kubectl apply -f k8s/backend/debian/
 kubectl apply -f k8s/ingress/
 ```
 
-If local demo data is required for Guacamole, initialize the database using the SQL files in the `sql/` directory, not under `k8s/db/postgres/`:
+If local demo data is required for Guacamole, initialize the database using the SQL files in the `sql/` directory:
 
 ```bash
+kubectl get pods -n db
 kubectl exec -i -n db <postgres-pod> -- psql -U postgres_user -d guacamole_db < sql/guacamole-initdb.sql
 kubectl exec -i -n db <postgres-pod> -- psql -U postgres_user -d guacamole_db < sql/guacamole-demo-data.sql
 ```
 
-Replace `<postgres-pod>` with the active PostgreSQL pod shown by:
+Replace `<postgres-pod>` with the active PostgreSQL pod.
 
-```bash
-kubectl get pods -n db
-```
-
-### 7. Verify the Cluster Foundation
-
-Run the Mounir validation scripts:
+### 7. Run Project Validation
 
 ```bash
 ./scripts/smoke-test.sh
@@ -242,25 +274,11 @@ All Kubernetes resources should follow these standards:
   - `k8s/base/templates/deployment.yaml`
   - `k8s/base/templates/service.yaml`
 
-## Mounir Validation Scope
+## Known Limitations
 
-The Mounir contribution is validated by:
-
-- `infra/kind-cluster.yaml`
-- `k8s/namespaces.yaml`
-- `k8s/base/templates/deployment.yaml`
-- `k8s/base/templates/service.yaml`
-- `scripts/smoke-test.sh`
-- `scripts/dns-test.sh`
-- `scripts/cluster-test.sh`
-- `docs/mounir/mounir-requirements-matrix.md`
-- `docs/mounir/reproducible-debian13-deployment.md`
-
-## Notes
-
-- All services should communicate through Kubernetes DNS.
-- Secrets are used for credentials. For a production-quality submission, manually created secrets must be documented or generated by reproducible commands.
 - The kind setup simulates a multi-node Kubernetes environment. It is HA-aware for pod scheduling and failover testing, but it does not provide a fully redundant Kubernetes control plane.
+- Some secrets are required for full-stack authentication and Guacamole integration. For production-quality operation, manually created secrets must be generated by reproducible commands or managed through a secure secret workflow.
+- The full platform depends on team-owned components across ingress, Guacamole, desktop backend, authentication and database layers. A complete grading run should validate all layers together after the dependency order in this README has been followed.
 
 ## Authors
 
