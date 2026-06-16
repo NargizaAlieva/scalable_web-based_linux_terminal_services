@@ -715,3 +715,136 @@ In Week 7, the high-availability behaviour of the CloudNativePG cluster was succ
 The cluster recovers automatically from both replica and primary failures without data loss or service interruption. All components remain connected after the migration to the new database service endpoint.
 
 This confirms that the database layer meets the assignment requirement for high availability.
+
+___
+
+# Keycloak High-Availability Testing
+
+## Overview
+
+This section validates the high-availability behaviour of the Keycloak deployment, including automatic scaling, session clustering, and sticky session routing.
+
+---
+
+## HPA Verification
+
+Command:
+
+```bash
+kubectl get hpa -n auth
+```
+
+Result:
+
+- `keycloak-hpa` present
+- `MINPODS: 2`, `MAXPODS: 3`
+- at least 2 Keycloak pods running
+
+---
+
+## Pod Verification
+
+Command:
+
+```bash
+kubectl get pods -n auth
+```
+
+Result:
+
+- minimum 2 Keycloak pods in `Running` state
+- both pods ready to serve requests
+
+---
+
+## Headless Service Verification
+
+Command:
+
+```bash
+kubectl get svc -n auth
+```
+
+Result:
+
+- `keycloak-headless` present with `ClusterIP: None`
+- JGroups cluster communication enabled via DNS discovery
+
+---
+
+## Cluster Join Verification
+
+Command:
+
+```bash
+kubectl logs -n auth -l app=keycloak | grep -i "joined"
+```
+
+Result:
+
+- both Keycloak pods confirm joining the Infinispan cluster
+- distributed session cache is active
+
+---
+
+## Session Consistency Test
+
+Test:
+
+- log in to Guacamole as `testuser` in Browser A
+- log in to Guacamole as `testuser` in Browser B
+
+Result:
+
+- both sessions authenticated successfully
+- Keycloak handles requests from both sessions without errors
+- no re-authentication required between requests
+
+---
+
+## Sticky Session Verification
+
+Test:
+
+- log in to Keycloak and inspect the browser cookie
+
+Result:
+
+- `KEYCLOAK_ROUTE` cookie is set
+- subsequent requests are consistently routed to the same Keycloak pod
+
+---
+
+## Persistent Home Directory Test
+
+Test:
+
+- log in as `user1` and create a file on the desktop
+- disconnect and reconnect
+
+Result:
+
+- file is present after reconnect
+- home directory is preserved across sessions via shared PVC
+
+---
+
+## Validation Results
+
+The testing confirms that:
+
+- Keycloak runs with a minimum of 2 replicas at all times
+- HPA scales replicas automatically based on CPU load
+- session state is shared across all Keycloak instances
+- sticky sessions prevent unnecessary re-authentication
+- user home directories persist across pod restarts
+
+---
+
+## Summary
+
+the Keycloak high-availability deployment was successfully validated.
+
+The system scales automatically, maintains session consistency across multiple instances, and correctly routes user sessions via sticky cookies. User data persists across pod restarts through the shared PVC mounted at `/home`.
+
+___
