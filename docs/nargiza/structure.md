@@ -460,3 +460,65 @@ In Week 7, the database layer was migrated from a single-pod deployment to a 3-i
 The new structure provides automatic failover, streaming replication, and persistent storage managed entirely by the CNPG operator. Both Keycloak and Guacamole were updated to use the new service endpoint.
 
 This satisfies the assignment requirement for a high-availability database layer and improves the overall resilience of the system.
+
+___
+
+# Keycloak High-Availability Structure
+
+## Overview
+
+the Keycloak deployment was restructured to support high availability with automatic scaling and distributed session caching.
+
+---
+
+## Updated Directory Structure
+
+The following files were added or updated in `k8s/auth/keycloak/`:
+
+| File | Description |
+|---|---|
+| `keycloak-deployment.yaml` | Updated to production mode with clustering configuration |
+| `keycloak-hpa.yaml` | HorizontalPodAutoscaler, headless Service, ServiceAccount, Role, RoleBinding |
+| `keycloak-ingress.yaml` | Updated with sticky session annotations |
+
+---
+
+## Cluster Architecture
+
+Multiple Keycloak instances share session state using **Infinispan** distributed caching with JGroups DNS-based discovery.
+
+- A headless Service (`keycloak-headless`) allows pods to discover each other via DNS
+- Session data is replicated across all Keycloak instances
+- Users are not logged out when requests are routed to a different pod
+
+---
+
+## Scaling
+
+A HorizontalPodAutoscaler manages the number of Keycloak replicas:
+
+| Setting | Value |
+|---|---|
+| Minimum replicas | 2 |
+| Maximum replicas | 3 |
+| Scale trigger | CPU utilization above 70% |
+
+---
+
+## RBAC
+
+A dedicated ServiceAccount (`keycloak-sa`) with a Role and RoleBinding grants Keycloak read access to pod resources in the `auth` namespace, which is required for JGroups to discover cluster members.
+
+---
+
+## Sticky Sessions
+
+The Ingress was updated with sticky session routing to ensure each user session is consistently handled by the same Keycloak pod, preventing authentication redirects.
+
+---
+
+## Summary
+
+Keycloak was upgraded to a high-availability deployment with automatic scaling between 2 and 3 replicas, distributed session caching, and sticky session routing. The system can now handle increased authentication load without service interruption.
+
+___

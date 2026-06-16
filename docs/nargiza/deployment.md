@@ -530,3 +530,73 @@ In Week 7, the PostgreSQL deployment was migrated from a single-pod deployment t
 The cluster provides automatic failover, streaming replication, and persistent storage managed entirely by the CNPG operator. Both the Keycloak and Guacamole database connections were updated to use the new CNPG service endpoint.
 
 This satisfies the assignment requirement for a high-availability database layer and significantly improves the reliability and resilience of the system.
+
+---
+
+# Keycloak High-Availability Scaling
+
+## Overview
+
+Keycloak was upgraded from a single-instance development deployment to a production-ready high-availability configuration with horizontal scaling.
+
+---
+
+## Production Mode
+
+Keycloak was switched from `start-dev` to `start` mode, which enables production-grade optimizations including caching, TLS handling, and cluster communication.
+
+---
+
+## Cluster Configuration
+
+Keycloak uses **Infinispan** as its distributed cache, configured with Kubernetes-native JGroups DNS discovery:
+
+- `KC_CACHE=ispn` — enables Infinispan distributed caching
+- `KC_CACHE_STACK=kubernetes` — uses Kubernetes DNS for cluster member discovery
+- A headless Service (`keycloak-headless`) exposes port `7800` for JGroups communication between pods
+
+This allows multiple Keycloak instances to share session data, ensuring users are not logged out when requests are routed to different pods.
+
+---
+
+## Horizontal Pod Autoscaler
+
+A HorizontalPodAutoscaler was configured for the Keycloak Deployment:
+
+- **Minimum replicas:** `2`
+- **Maximum replicas:** `3`
+- **Scale trigger:** CPU utilization above `70%`
+
+The `replicas` field was removed from the Deployment, delegating replica management entirely to the HPA.
+
+---
+
+## RBAC and ServiceAccount
+
+A dedicated `ServiceAccount` (`keycloak-sa`) was created for Keycloak, with a `Role` and `RoleBinding` granting read access to pod resources in the `auth` namespace. This allows JGroups to discover cluster members via the Kubernetes API.
+
+---
+
+## Proxy Configuration
+
+The deprecated `KC_PROXY=edge` was replaced with:
+
+- `KC_PROXY_HEADERS=xforwarded` — correctly handles `X-Forwarded-*` headers from the Nginx Ingress
+
+---
+
+## Sticky Sessions
+
+The Keycloak Ingress was updated with sticky session annotations to ensure users remain on the same Keycloak pod during a session:
+
+- Cookie name: `KEYCLOAK_ROUTE`
+- `proxy-buffer-size: 128k` — prevents header truncation for large OIDC tokens
+
+---
+
+## Summary
+
+Keycloak was upgraded to a production-ready HA deployment with automatic scaling, distributed session caching, and proper proxy header handling. The system can now scale between 2 and 3 replicas based on CPU load while maintaining session consistency across all instances.
+
+___
+

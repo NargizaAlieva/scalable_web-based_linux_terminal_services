@@ -515,3 +515,67 @@ In Week 7, PostgreSQL was migrated from a single-pod deployment to a 3-instance 
 The cluster provides automatic failover, streaming replication, and persistent storage managed by the CNPG operator. Both Keycloak and Guacamole were updated to connect to the new service endpoint.
 
 This satisfies the assignment requirement for a high-availability database layer.
+
+___
+
+# Keycloak High-Availability Scaling
+
+## Overview
+
+Keycloak was upgraded to a production-ready high-availability deployment with automatic scaling and distributed session caching.
+
+---
+
+## Apply Updated Keycloak Configuration
+
+```bash
+kubectl apply -f k8s/auth/keycloak/keycloak-deployment.yaml
+kubectl apply -f k8s/auth/keycloak/keycloak-hpa.yaml
+kubectl apply -f k8s/auth/keycloak/keycloak-ingress.yaml
+```
+
+---
+
+## Verify Deployment
+
+Check that Keycloak pods are running:
+
+```bash
+kubectl get pods -n auth
+```
+
+Check that the HPA is active:
+
+```bash
+kubectl get hpa -n auth
+```
+
+Expected result: `keycloak-hpa` with `MINPODS: 2`, `MAXPODS: 3`.
+
+Check the headless service for JGroups clustering:
+
+```bash
+kubectl get svc -n auth
+```
+
+Expected result: `keycloak-headless` with `ClusterIP: None`.
+
+---
+
+## Verification
+
+Verify that 2 Keycloak pods are running and clustered:
+
+```bash
+kubectl logs -n auth deployment/keycloak-deployment | grep -i "joined cluster"
+```
+
+Log in to Guacamole from two different browsers and verify that both sessions work correctly — this confirms session sharing between Keycloak pods is functioning.
+
+---
+
+## Summary
+
+Keycloak now runs with a minimum of 2 replicas, scales automatically under load, and shares session state across all instances using Infinispan clustering.
+
+___
