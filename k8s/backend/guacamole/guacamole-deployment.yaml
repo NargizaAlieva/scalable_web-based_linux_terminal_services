@@ -8,7 +8,6 @@ metadata:
     tier: backend
     project: group7
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: guacamole
@@ -33,6 +32,22 @@ spec:
 
           ports:
             - containerPort: 8080
+
+          readinessProbe:
+            httpGet:
+              path: /guacamole/
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /guacamole/
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            failureThreshold: 5
           env:
             - name: GUACD_HOSTNAME
               value: guacd

@@ -369,3 +369,94 @@ This provides:
 In Week 5, the authentication structure was extended to support centralized authentication using Keycloak and OpenID Connect.
 
 The system now separates authentication from application logic, improving scalability, maintainability, and security.
+
+---
+
+# High-Availability Database Structure (Week 7)
+
+## Overview
+
+In Week 7, the database layer was restructured to support high availability using the **CloudNativePG (CNPG)** operator.
+
+The previous single-pod PostgreSQL deployment was replaced with a managed 3-instance cluster, satisfying the assignment requirement for a high-availability database layer.
+
+---
+
+## Updated Directory Structure
+
+The PostgreSQL deployment files are located in:
+
+- `k8s/db/postgres/`
+
+The following files were added:
+
+| File | Description |
+|---|---|
+| `cnpg-cluster.yaml` | Defines the 3-instance CloudNativePG Cluster resource |
+| `cnpg-secret.yaml` | Credentials in `kubernetes.io/basic-auth` format required by CNPG |
+
+The previous `deployment.yaml`, `pvc.yaml`, and `service.yaml` are replaced by the CNPG Cluster resource, which manages pods, replication, and storage automatically.
+
+---
+
+## Cluster Architecture
+
+The CNPG cluster consists of three instances:
+
+- **1 primary** — handles all read and write operations
+- **2 replicas** — receive streaming replication from the primary; promoted automatically on failure
+
+The operator continuously monitors cluster health and performs automatic failover without manual intervention.
+
+---
+
+## Databases
+
+Both required databases are hosted within the same CNPG cluster:
+
+| Database | Used by |
+|---|---|
+| `postgres_db` | Keycloak (authentication data) + custom application schema |
+| `guacamole_db` | Guacamole (connections, permissions, session history) |
+
+`guacamole_db` is created automatically during cluster bootstrap via `postInitSQL`.
+
+---
+
+## Service Endpoints
+
+The CNPG operator automatically creates the following internal services:
+
+| Service | DNS | Purpose |
+|---|---|---|
+| Read-write | `postgres-cluster-rw.db.svc.cluster.local` | Used by all components for writes |
+| Read-only | `postgres-cluster-ro.db.svc.cluster.local` | Available for read-only workloads |
+
+All components (Keycloak, Guacamole) connect to the read-write endpoint.
+
+---
+
+## Updated Component Connections
+
+| Component | Previous hostname | Updated hostname |
+|---|---|---|
+| Keycloak | `postgres-service.db.svc.cluster.local` | `postgres-cluster-rw.db.svc.cluster.local` |
+| Guacamole | `postgres-service.db.svc.cluster.local` | `postgres-cluster-rw.db.svc.cluster.local` |
+
+---
+
+## Persistence
+
+Each CNPG instance has its own Persistent Volume Claim (1Gi) managed automatically by the operator.
+
+Data is stored on persistent volumes and survives pod restarts, failovers, and cluster rescheduling.
+
+---
+
+## Summary (Week 7)
+
+In Week 7, the database layer was migrated from a single-pod deployment to a 3-instance high-availability cluster using CloudNativePG.
+
+The new structure provides automatic failover, streaming replication, and persistent storage managed entirely by the CNPG operator. Both Keycloak and Guacamole were updated to use the new service endpoint.
+
+This satisfies the assignment requirement for a high-availability database layer and improves the overall resilience of the system.

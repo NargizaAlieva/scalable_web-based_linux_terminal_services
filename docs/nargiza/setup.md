@@ -359,3 +359,159 @@ If the data is still present after restart, persistence is functioning correctly
 In Week 6, persistent storage was successfully configured for PostgreSQL using a Persistent Volume Claim.
 
 The database now preserves authentication and configuration data even after pod recreation or restart.
+
+---
+
+# High-Availability PostgreSQL with CloudNativePG (Week 7)
+
+## Overview
+
+In Week 7, the single-instance PostgreSQL deployment was replaced with a high-availability cluster using the **CloudNativePG (CNPG)** operator.
+
+A single-pod PostgreSQL deployment does not satisfy the assignment requirement for a high-availability database layer, as it represents a single point of failure. CloudNativePG provides automatic failover, streaming replication, and health management natively within Kubernetes.
+
+---
+
+## Install CloudNativePG Operator
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.23/releases/cnpg-1.23.0.yaml --server-side
+```
+
+The `--server-side` flag is required due to the size of the CNPG CRD annotations.
+
+Verify the operator is running:
+
+```bash
+kubectl get pods -n cnpg-system
+```
+
+Expected result: `cnpg-controller-manager` pod is in `Running` state.
+
+---
+
+## Create Secrets
+
+CNPG requires credentials in `kubernetes.io/basic-auth` format. Apply the secrets:
+
+```bash
+kubectl apply -f k8s/db/postgres/cnpg-secret.yaml
+```
+
+This creates two secrets in the `db` namespace:
+
+- `postgres-app-secret` — application user (`postgres_user`)
+- `postgres-superuser-secret` — superuser (`postgres`)
+
+---
+
+## Deploy the CNPG Cluster
+
+```bash
+kubectl apply -f k8s/db/postgres/cnpg-cluster.yaml --server-side
+```
+
+Watch the cluster come up:
+
+```bash
+kubectl get cluster -n db -w
+```
+
+Expected result:
+
+```
+NAME               INSTANCES   READY   STATUS                    PRIMARY
+postgres-cluster   3           3       Cluster in healthy state   postgres-cluster-1
+```
+
+This may take 2–3 minutes on first run.
+
+---
+
+## Apply Database Schemas
+
+Once the cluster is healthy, apply the required schemas.
+
+**Guacamole schema** (applied to `guacamole_db`):
+
+**Linux/macOS:**
+```bash
+kubectl exec -i postgres-cluster-1 -n db -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db" < sql/guacamole-initdb.sql
+```
+
+**PowerShell (Windows):**
+```powershell
+Get-Content sql/guacamole-initdb.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db"
+```
+
+**Custom application schema** (applied to `postgres_db`):
+
+**Linux/macOS:**
+```bash
+kubectl exec -i postgres-cluster-1 -n db -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db" < sql/init.sql
+```
+
+**PowerShell (Windows):**
+```powershell
+Get-Content sql/init.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db"
+```
+
+> Note: The `-h 127.0.0.1` flag is required to force TCP authentication inside the pod. Without it, PostgreSQL uses peer authentication which rejects the `postgres_user` login.
+
+---
+
+## Update Keycloak and Guacamole
+
+The existing deployments must be updated to use the new CNPG service endpoint.
+
+Apply the updated configurations:
+
+```bash
+kubectl apply -f k8s/auth/keycloak/deployment.yaml
+kubectl apply -f k8s/backend/guacamole/guacamole-deployment.yaml
+```
+
+Both now connect to:
+
+```
+postgres-cluster-rw.db.svc.cluster.local:5432
+```
+
+Verify the pods restarted successfully:
+
+```bash
+kubectl get pods -n auth
+kubectl get pods -n backend
+```
+
+---
+
+## Verification
+
+Check cluster health:
+
+```bash
+kubectl get cluster -n db
+```
+
+Verify Guacamole tables exist in `guacamole_db`:
+
+```bash
+kubectl exec -n db -it postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db -c '\dt'"
+```
+
+Verify custom schema in `postgres_db`:
+
+```bash
+kubectl exec -n db -it postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d postgres_db -c '\dt'"
+```
+
+---
+
+## Summary (Week 7)
+
+In Week 7, PostgreSQL was migrated from a single-pod deployment to a 3-instance high-availability cluster using CloudNativePG.
+
+The cluster provides automatic failover, streaming replication, and persistent storage managed by the CNPG operator. Both Keycloak and Guacamole were updated to connect to the new service endpoint.
+
+This satisfies the assignment requirement for a high-availability database layer.

@@ -1,2 +1,16 @@
 kubectl
 certs/
+
+# macOS metadata
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+Icon?
+
+# Temporary editor files
+*~
+*.swp
+*.swo
+*.tmp
+*.bak
