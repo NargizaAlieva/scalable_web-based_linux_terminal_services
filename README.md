@@ -75,6 +75,7 @@ k8s/
 backend/
   debian/
   desktop/
+  user-sync/
 
 docs/
   mounir/
@@ -90,7 +91,7 @@ scripts/
 
 sql/
   guacamole-initdb.sql
-  guacamole-demo-data.sql
+  guacamole-setup.sql
 ```
 
 ## Documentation
@@ -224,26 +225,55 @@ Expected result:
 
 ### 6. Deploy Kubernetes Resources
 
-Apply the resources in dependency order:
+Create the OIDC secret for Guacamole:
 
 ```bash
-kubectl apply -f k8s/db/postgres/
-kubectl apply -f k8s/auth/keycloak/
-kubectl apply -f k8s/backend/guacamole/
-kubectl apply -f k8s/backend/desktop/
-kubectl apply -f k8s/backend/debian/
-kubectl apply -f k8s/ingress/
+kubectl create secret generic guacamole-oidc-secret -n backend \
+  --from-literal=OPENID_CLIENT_SECRET= \
+  --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-If local demo data is required for Guacamole, initialize the database using the SQL files in the `sql/` directory:
+Apply all resources (`--server-side` is required for CloudNativePG):
 
 ```bash
-kubectl get pods -n db
-kubectl exec -i -n db <postgres-pod> -- psql -U postgres_user -d guacamole_db < sql/guacamole-initdb.sql
-kubectl exec -i -n db <postgres-pod> -- psql -U postgres_user -d guacamole_db < sql/guacamole-demo-data.sql
+kubectl apply -R -f ./k8s --server-side
 ```
 
-Replace `<postgres-pod>` with the active PostgreSQL pod.
+Wait for the PostgreSQL cluster to become healthy (may take 2–3 minutes):
+
+```bash
+kubectl get cluster -n db -w
+```
+
+Expected:
+
+```
+NAME               INSTANCES   READY   STATUS                    PRIMARY
+postgres-cluster   3           3       Cluster in healthy state   postgres-cluster-1
+```
+
+Initialize the Guacamole database:
+
+**Linux/macOS:**
+```bash
+kubectl exec -i postgres-cluster-1 -n db -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db" < sql/guacamole-initdb.sql
+kubectl exec -i postgres-cluster-1 -n db -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db" < sql/guacamole-setup.sql
+```
+
+**PowerShell (Windows):**
+```powershell
+Get-Content sql/guacamole-initdb.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db"
+Get-Content sql/guacamole-setup.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db"
+```
+
+Restart deployments after all resources are applied:
+
+```bash
+kubectl rollout restart deployment desktop-deployment -n backend
+kubectl rollout restart deployment guacamole-deployment -n backend
+kubectl rollout restart deployment keycloak-deployment -n auth
+kubectl rollout restart deployment user-sync -n auth
+```
 
 ### 7. Run Project Validation
 
