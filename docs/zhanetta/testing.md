@@ -103,6 +103,8 @@ Credentials:
 username: desktopuser
 password: desktoppass
 ```
+Note: local testing used hardcoded credentials. 
+In Kubernetes, password is injected from desktop-secret at runtime.
 
 Result:
 
@@ -312,11 +314,11 @@ Current resource configuration:
 
 ```yaml
 requests:
-  cpu: "100m"
-  memory: "128Mi"
-limits:
   cpu: "500m"
   memory: "512Mi"
+limits:
+  cpu: "1000m"
+  memory: "1Gi"
 ```
 
 Verification command:
@@ -362,3 +364,76 @@ Result:
 - no CrashLoopBackOff behavior was observed
 - no unexpected restart loops occurred
 - Guacamole desktop access remained responsive during runtime observation
+
+---
+
+## Week 7 - High Availability, Recovery & Failure Scenario Validation
+
+### Pod Deletion Test — HA Validation (3-node cluster)
+
+Command:
+```bash
+kubectl delete pod desktop-deployment-5f4d4d4c64-4rf6q -n backend
+kubectl get pods -n backend -l app=desktop
+```
+
+Result:
+
+- deleted pod was automatically recreated by Kubernetes
+- deployment maintained the desired replica count of 3
+- new pod entered Running state with 0 restarts
+- remaining pods were not affected during recreation
+
+---
+
+### Deployment Restart Test
+
+Command:
+```bash
+kubectl rollout restart deployment desktop-deployment -n backend
+kubectl get pods -n backend -l app=desktop
+```
+
+Result:
+
+- all pods were recreated with new ReplicaSet
+- 3 pods returned to Running state with 0 restarts
+- desktop-service continued routing traffic during rollout
+- no service interruption was observed
+
+---
+
+### Replica Count Validation After Recovery
+
+Command:
+```bash
+kubectl get deployment desktop-deployment -n backend
+```
+
+Result:
+
+- READY: 3/3
+- AVAILABLE: 3
+- desired replica count maintained after all failure scenarios
+- Kubernetes self-healing operated correctly without manual intervention
+
+---
+
+### RDP Connectivity After Recovery
+
+Command:
+```bash
+kubectl run rdp-test --image=busybox -n backend -it --rm -- sh
+```
+
+Inside the container:
+```bash
+nc -zv desktop-service 3389
+```
+
+Result:
+
+- desktop-service (10.96.200.130:3389) open
+- TCP port 3389 remained reachable after pod recovery
+- desktop-service correctly resolved to available pod endpoints
+- RDP connectivity was restored automatically after pod recreation

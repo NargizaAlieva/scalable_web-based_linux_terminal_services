@@ -47,3 +47,10 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 10
             failureThreshold: 3
+            volumeMounts:
+            - name: home
+              mountPath: /home
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: desktop-home-pvc

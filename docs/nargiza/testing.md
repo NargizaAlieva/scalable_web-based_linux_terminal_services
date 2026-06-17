@@ -817,6 +817,19 @@ Result:
 
 ---
 
+## Persistent Home Directory Test
+
+Test:
+
+- log in as `user1` and create a file on the desktop
+- disconnect and reconnect
+
+Result:
+
+- file is present after reconnect
+- home directory is preserved across sessions via shared PVC
+
+---
 ## Keycloak Pod Failure Test
 
 Test:

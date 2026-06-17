@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y \
     xfce4-goodies \
     xrdp \
     dbus-x11 \
+    dbus \
     sudo \
     openssl \
     libpam-modules \
