@@ -210,6 +210,9 @@ The Kubernetes manifests use local images in kind. Build and load the Debian des
 ```bash
 docker build -t debian-xfce-xrdp:latest backend/debian
 kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
+
+docker build -t user-sync:latest backend/user-sync/
+kind load docker-image user-sync:latest --name group7-cluster
 ```
 
 If the `desktop:latest` backend image is used by the current branch, build and load it as well:

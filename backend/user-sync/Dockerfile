@@ -1,10 +1,11 @@
-FROM alpine:3.19
+FROM debian:13
 
-RUN apk add --no-cache \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     jq \
     postgresql-client \
-    bash
+    bash \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN curl -sLO https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl && \
     chmod +x kubectl && \
