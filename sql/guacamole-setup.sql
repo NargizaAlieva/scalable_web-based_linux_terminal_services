@@ -35,6 +35,12 @@ SELECT connection_id, 'password', '${GUAC_USERNAME}'
 FROM guacamole_connection WHERE connection_name = 'XFCE Desktop'
     ON CONFLICT DO NOTHING;
 
+-- One desktop session per user: second browser gets rejected cleanly
+INSERT INTO guacamole_connection_parameter (connection_id, parameter_name, parameter_value)
+SELECT connection_id, 'max-connections-per-user', '1'
+FROM guacamole_connection WHERE connection_name = 'XFCE Desktop'
+    ON CONFLICT DO NOTHING;
+
 -- Create "all-users" group and grant it READ access to the desktop.
 -- New users are added to this group automatically by the trigger below.
 INSERT INTO guacamole_entity (name, type)

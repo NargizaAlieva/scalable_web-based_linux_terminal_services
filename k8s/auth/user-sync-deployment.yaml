@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-sync
+  namespace: auth
+  labels:
+    app: user-sync
+    project: group7
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-sync
+  template:
+    metadata:
+      labels:
+        app: user-sync
+        project: group7
+    spec:
+      serviceAccountName: user-sync-sa
+      containers:
+        - name: sync
+          image: user-sync:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: KC_ADMIN
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secret
+                  key: KEYCLOAK_ADMIN
+            - name: KC_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secret
+                  key: KEYCLOAK_ADMIN_PASSWORD
+            - name: PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: guacamole-db-secret
+                  key: POSTGRESQL_PASSWORD
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
