@@ -29,3 +29,16 @@ spec:
     parameters:
       max_connections: "100"
       shared_buffers: "128MB"
+
+  backup:
+    retentionPolicy: "7d"
+    barmanObjectStore:
+      destinationPath: s3://cnpg-backup/
+      endpointURL: http://minio-service.db.svc.cluster.local:9000
+      s3Credentials:
+        accessKeyId:
+          name: minio-secret
+          key: ACCESS_KEY
+        secretAccessKey:
+          name: minio-secret
+          key: SECRET_KEY
