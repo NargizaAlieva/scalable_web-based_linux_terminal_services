@@ -784,3 +784,53 @@ visible in all other sessions sharing the same pod.
 User home directories are now stored on a persistent volume independent of the
 container lifecycle. Files created during a session survive pod restarts and
 are consistent across all desktop pod replicas.
+
+___
+
+# PostgreSQL Backup with MinIO
+
+## Overview
+
+Automated PostgreSQL backups were configured using MinIO as S3-compatible
+object storage and the CloudNativePG built-in backup mechanism.
+
+---
+
+## MinIO Deployment
+
+MinIO was deployed in the `db` namespace as an S3-compatible object store:
+
+- **Name:** `minio-deployment`
+- **Port:** `9000`
+- **Storage:** `5Gi` PVC
+- **Credentials:** stored in `minio-secret`
+
+A Job (`minio-init`) automatically creates the `cnpg-backup` bucket on first
+deployment.
+
+---
+
+## CNPG Backup Configuration
+
+The CloudNativePG cluster was updated with a `backup` section pointing to
+MinIO:
+
+- **Destination:** `s3://cnpg-backup/`
+- **Endpoint:** `http://minio-service.db.svc.cluster.local:9000`
+- **Retention policy:** `7d`
+
+---
+
+## Scheduled Backup
+
+A `ScheduledBackup` resource runs a full backup every day at 02:00:
+
+- **Schedule:** `0 2 * * *`
+- **Immediate:** first backup runs immediately on apply
+
+---
+
+## Summary
+
+PostgreSQL data is automatically backed up daily to MinIO. Backups are
+retained for 7 days and managed entirely by the CloudNativePG operator.

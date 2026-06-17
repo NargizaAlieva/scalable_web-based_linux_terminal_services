@@ -633,3 +633,70 @@ accessible by all replicas simultaneously.
 User home directories are stored on a persistent volume independent of the
 container lifecycle. Files survive pod restarts and are consistent across all
 desktop pod replicas.
+
+___
+
+# PostgreSQL Backup Structure (Week 8)
+
+## Overview
+
+Automated backups were implemented using MinIO as an S3-compatible object store
+running inside the cluster. The CloudNativePG operator writes backups to MinIO
+via the Barman tooling built into CNPG.
+
+---
+
+## Directory Structure
+
+```yaml
+k8s/db/
+
+├── minio/
+
+│   ├── minio-secret.yaml        # MinIO credentials (ACCESS_KEY, SECRET_KEY)
+
+│   ├── minio-pvc.yaml           # 5Gi PVC for MinIO data
+
+│   ├── minio-deployment.yaml    # MinIO server deployment
+
+│   ├── minio-service.yaml       # ClusterIP on port 9000
+
+│   └── minio-init-job.yaml      # Job: creates cnpg-backup bucket
+
+└── postgres/
+
+├── cnpg-cluster.yaml        # updated with barmanObjectStore backup section
+
+└── cnpg-scheduled-backup.yaml  # ScheduledBackup: daily at 02:00
+```
+
+---
+
+## Component Roles
+
+| Resource | Purpose |
+|---|---|
+| `minio-deployment` | S3-compatible object store running in `db` namespace |
+| `minio-service` | Exposes MinIO at `minio-service.db.svc.cluster.local:9000` |
+| `minio-init-job` | Creates the `cnpg-backup` bucket on first deployment |
+| `cnpg-cluster.yaml` (backup section) | Configures CNPG to write backups to MinIO |
+| `cnpg-scheduled-backup.yaml` | Triggers daily backups at 02:00, retains 7 days |
+
+---
+
+## Backup Configuration
+
+The backup section in `cnpg-cluster.yaml`:
+
+- **Destination:** `s3://cnpg-backup/`
+- **Endpoint:** `http://minio-service.db.svc.cluster.local:9000`
+- **Credentials:** from `minio-secret`
+- **Retention:** 7 days
+
+---
+
+## Summary
+
+MinIO provides an in-cluster S3-compatible backup target. CNPG writes a full
+backup daily at 02:00 and archives WAL files continuously. This adds a second
+layer of protection alongside 3-instance replication.

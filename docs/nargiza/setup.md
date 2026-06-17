@@ -763,3 +763,162 @@ kubectl exec -n backend <desktop-pod> -- ls /home/<username>/
 User home directories are stored on a 5Gi persistent volume mounted at `/home`.
 Files created during a session survive pod restarts and are visible across all
 desktop pod replicas.
+
+---
+
+# PostgreSQL Backup with MinIO
+
+## Overview
+
+Automated daily backups were configured using MinIO as an S3-compatible object
+store running inside the cluster. The CloudNativePG operator writes backups
+directly to MinIO via the Barman tooling built into CNPG.
+
+This adds a second layer of data protection on top of the existing 3-instance
+replication:
+
+| Protection | Against |
+|---|---|
+| CNPG replication (3 instances) | pod crash, node failure |
+| MinIO backup | accidental data deletion, full cluster loss |
+
+---
+
+## Step 1 — Deploy MinIO
+
+Apply all MinIO resources:
+
+```bash
+kubectl apply -f k8s/db/minio/minio-secret.yaml
+kubectl apply -f k8s/db/minio/minio-pvc.yaml
+kubectl apply -f k8s/db/minio/minio-deployment.yaml
+kubectl apply -f k8s/db/minio/minio-service.yaml
+```
+
+Verify MinIO is running:
+
+```bash
+kubectl get pods -n db -l app=minio
+```
+
+Expected result: `minio-deployment-xxx` pod in `Running` state.
+
+---
+
+## Step 2 — Create the Backup Bucket
+
+Run the init Job to create the `cnpg-backup` bucket inside MinIO:
+
+```bash
+kubectl apply -f k8s/db/minio/minio-init-job.yaml
+```
+
+Wait for the Job to complete:
+
+```bash
+kubectl wait --for=condition=complete job/minio-init -n db --timeout=60s
+```
+
+Check the Job logs:
+
+```bash
+kubectl logs -n db job/minio-init
+```
+
+Expected output:
+
+```
+Bucket cnpg-backup ready.
+```
+
+---
+
+## Step 3 — Apply the CNPG Cluster with Backup Config
+
+The `cnpg-cluster.yaml` already contains the `backup` section pointing to
+MinIO. Apply it:
+
+```bash
+kubectl apply -f k8s/db/postgres/cnpg-cluster.yaml --server-side
+```
+
+The relevant backup configuration inside the file:
+
+```yaml
+backup:
+  retentionPolicy: "7d"
+  barmanObjectStore:
+    destinationPath: s3://cnpg-backup/
+    endpointURL: http://minio-service.db.svc.cluster.local:9000
+    s3Credentials:
+      accessKeyId:
+        name: minio-secret
+        key: ACCESS_KEY
+      secretAccessKey:
+        name: minio-secret
+        key: SECRET_KEY
+```
+
+---
+
+## Step 4 — Enable Scheduled Backups
+
+Apply the ScheduledBackup resource:
+
+```bash
+kubectl apply -f k8s/db/postgres/cnpg-scheduled-backup.yaml
+```
+
+This triggers an immediate backup and schedules daily backups at 02:00.
+
+Verify the first backup completed:
+
+```bash
+kubectl get backup -n db
+```
+
+Expected result:
+
+```
+NAME                          CLUSTER            STATUS      STARTED   STOPPED
+postgres-cluster-backup-xxx   postgres-cluster   completed   ...       ...
+```
+
+---
+
+## Deploy Order Summary
+
+The correct order to apply all db resources:
+
+```bash
+# 1. Secrets and storage
+kubectl apply -f k8s/db/minio/minio-secret.yaml
+kubectl apply -f k8s/db/minio/minio-pvc.yaml
+kubectl apply -f k8s/db/postgres/cnpg-secret.yaml
+
+# 2. MinIO
+kubectl apply -f k8s/db/minio/minio-deployment.yaml
+kubectl apply -f k8s/db/minio/minio-service.yaml
+
+# 3. Create backup bucket
+kubectl apply -f k8s/db/minio/minio-init-job.yaml
+kubectl wait --for=condition=complete job/minio-init -n db --timeout=60s
+
+# 4. PostgreSQL cluster
+kubectl apply -f k8s/db/postgres/cnpg-cluster.yaml --server-side
+
+# 5. Scheduled backup
+kubectl apply -f k8s/db/postgres/cnpg-scheduled-backup.yaml
+```
+
+---
+
+## Summary
+
+PostgreSQL backups are now automated. MinIO runs inside the cluster and acts
+as an S3-compatible store. CNPG writes a full backup every night at 02:00 and
+continuously archives WAL files. Backups are retained for 7 days and can be
+used for point-in-time recovery.
+
+___
+

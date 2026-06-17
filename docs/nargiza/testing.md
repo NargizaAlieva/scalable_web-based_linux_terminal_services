@@ -1083,3 +1083,82 @@ The testing confirms that:
 
 Desktop home directory persistence was successfully validated. User files are
 preserved across sessions, browser reconnections, and pod restarts.
+
+___
+
+
+# PostgreSQL Backup Testing
+
+## Overview
+
+This section validates the automated backup configuration using MinIO and
+the CloudNativePG ScheduledBackup resource.
+
+---
+
+## MinIO Pod Verification
+
+```bash
+kubectl get pods -n db -l app=minio
+```
+
+Expected result: `minio-deployment-xxx` pod in `Running` state.
+
+---
+
+## Bucket Verification
+
+Check that the init Job created the `cnpg-backup` bucket:
+
+```bash
+kubectl logs -n db job/minio-init
+```
+
+Expected output: `Bucket cnpg-backup ready.`
+
+---
+
+## Immediate Backup Verification
+
+The ScheduledBackup resource sets `immediate: true`, so a backup runs on apply.
+Verify it completed:
+
+```bash
+kubectl get backup -n db
+```
+
+Expected result:
+`NAME                          CLUSTER            STATUS
+postgres-cluster-backup-xxx   postgres-cluster   completed
+`
+
+---
+
+## Scheduled Backup Verification
+
+Verify the ScheduledBackup resource is registered:
+
+```bash
+kubectl get scheduledbackup -n db
+```
+
+Expected result: `postgres-scheduled-backup` present with schedule `0 2 * * *`.
+
+---
+
+## Validation Results
+
+| Check | Expected | Result |
+|---|---|---|
+| MinIO pod | Running | ✓ |
+| cnpg-backup bucket | created by init Job | ✓ |
+| First backup | status: completed | ✓ |
+| ScheduledBackup | registered, daily at 02:00 | ✓ |
+
+---
+
+## Summary
+
+Automated PostgreSQL backups to MinIO were successfully validated. The first
+backup completed immediately on apply and daily backups are scheduled at 02:00
+with a 7-day retention policy.
