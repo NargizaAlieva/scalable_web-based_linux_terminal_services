@@ -522,3 +522,114 @@ The Ingress was updated with sticky session routing to ensure each user session 
 Keycloak was upgraded to a high-availability deployment with automatic scaling between 2 and 3 replicas, distributed session caching, and sticky session routing. The system can now handle increased authentication load without service interruption.
 
 ___
+
+# User Synchronization Structure
+
+## Overview
+
+A user synchronization component was added to automatically provision users
+from Keycloak into Guacamole and all desktop pods.
+
+Two iterations were implemented: a CronJob and a replacement Deployment with a
+custom Docker image.
+
+---
+
+## CronJob Implementation
+
+The CronJob is defined in:
+
+- `k8s/auth/keycloak/user-sync.yaml` — CronJob and RBAC resources
+
+The CronJob runs every minute in the `auth` namespace using the `alpine:3.19`
+image. Required tools are installed at container startup on each run.
+
+---
+
+## Custom User-Sync Service
+
+The CronJob was replaced with a continuously running Deployment using a custom
+Docker image.
+
+Directory structure:
+```
+backend/user-sync/
+
+├── Dockerfile       # custom image with pre-installed tools
+
+└── sync.sh          # synchronization script
+k8s/auth/
+
+├── user-sync-deployment.yaml   # Deployment in auth namespace
+
+└── user-sync-rbac.yaml         # ServiceAccount, Role, RoleBinding
+```
+
+---
+
+## RBAC Structure
+
+| Resource | Namespace | Purpose |
+|---|---|---|
+| `ServiceAccount` (user-sync-sa) | `auth` | Identity for the sync pod |
+| `Role` (desktop-pod-exec) | `backend` | Grants pod list and exec permissions |
+| `RoleBinding` (user-sync-pod-exec) | `backend` | Binds ServiceAccount to Role |
+
+The cross-namespace binding allows the sync pod in `auth` to exec into desktop
+pods in `backend`.
+
+---
+
+## Summary
+
+The user-sync component provisions Keycloak users into Guacamole and desktop
+pods automatically. The final implementation uses a custom Docker image with
+pre-installed tools, running as a continuous Deployment with a 30-second sync
+interval.
+
+---
+
+# Desktop Persistent Home Directory Structure
+
+## Overview
+
+A Persistent Volume Claim was added to the desktop layer to persist user home
+directories across pod restarts and across multiple replicas.
+
+---
+
+## Directory Structure
+```yaml
+k8s/backend/
+
+├── desktop-deployment.yaml   # updated with volume mount
+
+└── desktop-home-pvc.yaml     # 5Gi PVC for /home
+```
+
+---
+
+## PVC Configuration
+
+| Property | Value |
+|---|---|
+| Name | `desktop-home-pvc` |
+| Namespace | `backend` |
+| Access Mode | `ReadWriteOnce` |
+| Storage | `5Gi` |
+
+---
+
+## Volume Mount
+
+The PVC is mounted at `/home` in every desktop container. Since all desktop
+pods run on the same node in the kind cluster, a `ReadWriteOnce` volume is
+accessible by all replicas simultaneously.
+
+---
+
+## Summary
+
+User home directories are stored on a persistent volume independent of the
+container lifecycle. Files survive pod restarts and are consistent across all
+desktop pod replicas.

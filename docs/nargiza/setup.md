@@ -579,3 +579,187 @@ Log in to Guacamole from two different browsers and verify that both sessions wo
 Keycloak now runs with a minimum of 2 replicas, scales automatically under load, and shares session state across all instances using Infinispan clustering.
 
 ___
+
+# User Synchronization — CronJob Setup
+
+## Overview
+
+A CronJob was configured to automatically synchronize users from Keycloak into
+Guacamole and all desktop pods every minute.
+
+---
+
+## Apply RBAC Configuration
+
+```bash
+kubectl apply -f k8s/auth/user-sync-rbac.yaml
+```
+
+Verify the ServiceAccount and RoleBinding were created:
+
+```bash
+kubectl get serviceaccount user-sync-sa -n auth
+kubectl get rolebinding user-sync-pod-exec -n backend
+```
+
+---
+
+## Deploy CronJob
+
+```bash
+kubectl apply -f k8s/auth/keycloak/user-sync.yaml
+```
+
+Verify the CronJob is created:
+
+```bash
+kubectl get cronjob -n auth
+```
+
+---
+
+## Verify Sync
+
+Wait one minute, then check that a Job was created and completed:
+
+```bash
+kubectl get jobs -n auth
+kubectl logs -n auth job/<job-name>
+```
+
+Expected output: `[sync] Done.`
+
+---
+
+## Summary
+
+The CronJob runs every minute and provisions users from Keycloak into Guacamole
+and all desktop pods automatically. Tools are installed at container startup on
+each run.
+
+---
+
+# Custom User-Sync Service Setup
+
+## Overview
+
+The CronJob was replaced with a continuously running Deployment using a custom
+Docker image. This eliminates the tool installation overhead on every run and
+reduces the provisioning delay from up to 60 seconds to 30 seconds.
+
+---
+
+## Build the Docker Image
+
+```bash
+docker build -t user-sync:latest backend/user-sync/
+```
+
+Load the image into the kind cluster:
+
+```bash
+kind load docker-image user-sync:latest --name group7-cluster
+```
+
+---
+
+## Apply RBAC Configuration
+
+```bash
+kubectl apply -f k8s/auth/user-sync-rbac.yaml
+```
+
+---
+
+## Deploy the Service
+
+```bash
+kubectl apply -f k8s/auth/user-sync-deployment.yaml
+```
+
+Verify the pod is running:
+
+```bash
+kubectl get pods -n auth -l app=user-sync
+```
+
+---
+
+## Verify Sync
+
+Check the logs:
+
+```bash
+kubectl logs -n auth -l app=user-sync -f
+```
+
+Expected output every 30 seconds:
+`[sync] Cycle done, sleeping 30s...`
+
+---
+
+## Summary
+
+The user-sync service runs continuously and provisions users from Keycloak into
+Guacamole and all desktop pods within 30 seconds of creation.
+
+---
+
+# Desktop Persistent Home Directory Setup
+
+## Overview
+
+A Persistent Volume Claim is used to persist user home directories across
+desktop pod restarts and across multiple pod replicas.
+
+---
+
+## Apply the PVC
+
+```bash
+kubectl apply -f k8s/backend/desktop-home-pvc.yaml
+```
+
+Verify the PVC is bound:
+
+```bash
+kubectl get pvc -n backend
+```
+
+Expected result:
+`NAME               STATUS   CAPACITY   ACCESS MODES
+
+desktop-home-pvc   Bound    5Gi        RWO`
+
+---
+
+## Apply the Desktop Deployment
+
+```bash
+kubectl apply -f k8s/backend/desktop-deployment.yaml
+```
+
+Verify the pods are running:
+
+```bash
+kubectl get pods -n backend -l app=desktop
+```
+
+---
+
+## Verify Persistence
+
+Log in as a user and create a file in the home directory. Reconnect from a
+different browser session and verify the file is still present.
+
+```bash
+kubectl exec -n backend <desktop-pod> -- ls /home/<username>/
+```
+
+---
+
+## Summary
+
+User home directories are stored on a 5Gi persistent volume mounted at `/home`.
+Files created during a session survive pod restarts and are visible across all
+desktop pod replicas.

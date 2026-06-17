@@ -600,3 +600,187 @@ Keycloak was upgraded to a production-ready HA deployment with automatic scaling
 
 ___
 
+# User Synchronization — CronJob Implementation (Week 8)
+
+## Overview
+
+A CronJob was implemented to automatically synchronize users from Keycloak into
+Guacamole and all desktop pods.
+
+The CronJob runs every minute and ensures that users created in Keycloak are
+provisioned into the system without manual intervention.
+
+---
+
+## How It Works
+
+Each time the CronJob runs, it performs the following steps:
+
+1. Fetches an admin token from Keycloak
+2. Retrieves all users from the `group7` realm
+3. Inserts each user into the Guacamole database (`guacamole_entity` table)
+4. Creates a Linux system user in every running desktop pod via `kubectl exec`
+
+---
+
+## CronJob Configuration
+
+- **Schedule:** every minute (`* * * * *`)
+- **Concurrency policy:** `Forbid` — prevents overlapping executions
+- **Restart policy:** `OnFailure`
+- **Deadline:** 90 seconds per job run
+- **Image:** `alpine:3.19`
+- **Namespace:** `auth`
+
+Tools required for synchronization (`curl`, `jq`, `postgresql-client`,
+`kubectl`) are installed at container startup using `apk`.
+
+---
+
+## RBAC Configuration
+
+A dedicated `ServiceAccount` (`user-sync-sa`) was created in the `auth`
+namespace.
+
+A `Role` in the `backend` namespace grants the following permissions:
+
+- `get`, `list` on `pods`
+- `create` on `pods/exec`
+
+A `RoleBinding` connects the `ServiceAccount` from `auth` to the `Role` in
+`backend`, allowing the CronJob to exec into desktop pods across namespaces.
+
+---
+
+## Limitations
+
+The CronJob approach has the following limitations:
+
+- Tools are installed on every run, increasing startup time by several seconds
+- There is a delay of up to one minute before new users are provisioned
+- If a job exceeds 90 seconds, it is terminated
+
+These limitations led to replacing the CronJob with a dedicated user-sync
+service in the next iteration.
+
+---
+
+# Custom User-Sync Service
+
+## Overview
+
+The CronJob was replaced with a continuously running Deployment using a custom
+Docker image to address the limitations of the previous approach.
+
+---
+
+## Docker Image
+
+A custom Docker image is built from `backend/user-sync/Dockerfile`:
+
+- **Base image:** `alpine:3.19`
+- **Pre-installed tools:** `curl`, `jq`, `postgresql-client`, `bash`, `kubectl`
+
+Tools are baked into the image at build time, resulting in faster startup and
+more reliable execution compared to installing them at container runtime.
+
+---
+
+## Synchronization Logic
+
+The sync script (`backend/user-sync/sync.sh`) runs as a continuous loop every
+30 seconds:
+
+1. Fetches an admin token from Keycloak
+2. Retrieves all users from the `group7` realm
+3. Inserts each user into the Guacamole database (`guacamole_entity` table)
+4. Creates a Linux system user in every running desktop pod via `kubectl exec`
+
+Invalid usernames are skipped. Each step includes error handling and logging.
+
+---
+
+## Deployment
+
+The service runs as a single-replica Deployment in the `auth` namespace:
+
+- **Image:** `user-sync:latest` with `imagePullPolicy: IfNotPresent`
+- **Credentials:** injected from `keycloak-secret` and `guacamole-db-secret`
+- **ServiceAccount:** `user-sync-sa` with RBAC permissions to list pods and
+  exec into them in the `backend` namespace
+
+---
+
+## Build and Load
+
+```bash
+docker build -t user-sync:latest backend/user-sync/
+kind load docker-image user-sync:latest --name group7-cluster
+kubectl apply -f k8s/auth/user-sync-rbac.yaml
+kubectl apply -f k8s/auth/user-sync-deployment.yaml
+```
+
+---
+
+## Summary
+
+The custom user-sync service replaces the CronJob with a lightweight,
+continuously running container. Users created in Keycloak are automatically
+provisioned into Guacamole and all desktop pods within 30 seconds.
+
+___
+
+# Desktop Persistent Home Directory
+
+## Overview
+
+A Persistent Volume Claim was added to the desktop deployment to ensure that
+user home directories survive pod restarts and remain consistent across
+multiple desktop pods.
+
+---
+
+## Persistent Volume Claim
+
+A PVC was created for the desktop home directory:
+
+- **Name:** `desktop-home-pvc`
+- **Namespace:** `backend`
+- **Access Mode:** `ReadWriteOnce`
+- **Requested Storage:** `5Gi`
+
+---
+
+## Deployment Integration
+
+The PVC is mounted into every desktop container at `/home`:
+
+```yaml
+volumeMounts:
+  - name: home
+    mountPath: /home
+volumes:
+  - name: home
+    persistentVolumeClaim:
+      claimName: desktop-home-pvc
+```
+
+Since all desktop pods run on the same node in the kind cluster, a
+`ReadWriteOnce` PVC is accessible by all replicas simultaneously.
+
+---
+
+## Validation
+
+The persistence was validated by logging in as a user, creating a file in the
+home directory, and verifying that the file remained visible after reconnecting
+from a different browser session. Files created by one session were immediately
+visible in all other sessions sharing the same pod.
+
+---
+
+## Summary
+
+User home directories are now stored on a persistent volume independent of the
+container lifecycle. Files created during a session survive pod restarts and
+are consistent across all desktop pod replicas.

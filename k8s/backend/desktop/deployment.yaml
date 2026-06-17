@@ -47,9 +47,9 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 10
             failureThreshold: 3
-            volumeMounts:
-            - name: home
-              mountPath: /home
+          volumeMounts:
+          - name: home
+            mountPath: /home
       volumes:
         - name: home
           persistentVolumeClaim:

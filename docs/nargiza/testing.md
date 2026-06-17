@@ -883,3 +883,203 @@ the Keycloak high-availability deployment was successfully validated.
 The system scales automatically, maintains session consistency across multiple instances, and correctly routes user sessions via sticky cookies.
 
 ___
+
+# User Synchronization Testing
+
+## Overview
+
+This section validates the user synchronization between Keycloak, Guacamole,
+and desktop pods — first using the CronJob implementation, then the custom
+user-sync Deployment.
+
+---
+
+## CronJob Execution Verification
+
+Command:
+
+```bash
+kubectl get cronjob -n auth
+kubectl get jobs -n auth
+```
+
+Result:
+
+- CronJob created and scheduled every minute
+- Job created and completed successfully
+
+Check job logs:
+
+```bash
+kubectl logs -n auth job/<job-name>
+```
+
+Result:
+
+- `[sync] Done.` visible in output
+- users processed without errors
+
+---
+
+## Custom User-Sync Deployment Verification
+
+Command:
+
+```bash
+kubectl get pods -n auth -l app=user-sync
+```
+
+Result:
+
+- pod in `Running` state
+- no restarts observed
+
+Check logs:
+
+```bash
+kubectl logs -n auth -l app=user-sync -f
+```
+
+Result:
+
+- `[sync] Cycle done, sleeping 30s...` printed every 30 seconds
+- all Keycloak users processed in each cycle
+- users synced to all desktop pods
+
+---
+
+## Guacamole Database Verification
+
+Verify that Keycloak users are present in Guacamole:
+
+```bash
+kubectl exec -n db -it postgres-cluster-1 -- bash -c \
+  "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db \
+  -c 'SELECT name FROM guacamole_entity WHERE type = '"'"'USER'"'"';'"
+```
+
+Result:
+
+- all Keycloak users present in `guacamole_entity` table
+
+---
+
+## Desktop Pod Linux User Verification
+
+Verify that Linux users were created inside desktop pods:
+
+```bash
+kubectl exec -n backend <desktop-pod> -- cat /etc/passwd | grep -v nologin
+```
+
+Result:
+
+- Linux users matching Keycloak usernames are present in each desktop pod
+
+---
+
+## Validation Results
+
+The testing confirms that:
+
+- users created in Keycloak are automatically provisioned into Guacamole
+- Linux users are created in all running desktop pods within 30 seconds
+- RBAC permissions allow cross-namespace pod exec correctly
+- invalid usernames are skipped without errors
+
+---
+
+## Summary
+
+Both the CronJob and the custom user-sync Deployment were successfully
+validated. The final Deployment-based approach provisions users continuously
+with a 30-second sync interval.
+
+---
+
+# Desktop Persistent Home Directory Testing
+
+## Overview
+
+This section validates that user home directories persist across pod restarts
+and are consistent across multiple desktop pod replicas.
+
+---
+
+## PVC Verification
+
+Command:
+
+```bash
+kubectl get pvc -n backend
+```
+
+Result:
+
+- `desktop-home-pvc` present with status `Bound`
+- storage: `5Gi`, access mode: `RWO`
+
+---
+
+## File Persistence Test
+
+Test:
+
+- log in as `user1` and create a file on the desktop
+- disconnect and reconnect from a different browser
+
+Result:
+
+- file is present after reconnect
+- home directory content is preserved across sessions
+
+---
+
+## Cross-Session Consistency Test
+
+Test:
+
+- log in as `user1` from Browser A and create a file
+- log in as `user1` from Browser B simultaneously
+
+Result:
+
+- file created in Browser A is immediately visible in Browser B
+- both sessions share the same home directory via the PVC
+
+---
+
+## Pod Restart Persistence Test
+
+Test:
+
+- create a file as `user1`
+- delete and recreate the desktop pod
+
+```bash
+kubectl delete pod -n backend <desktop-pod>
+```
+
+- log in again after the pod restarts
+
+Result:
+
+- file is still present after pod recreation
+- home directory survived the pod lifecycle
+
+---
+
+## Validation Results
+
+The testing confirms that:
+
+- user home directories are stored on persistent storage
+- files survive pod restarts and reconnections
+- all desktop pod replicas share the same home directory via the PVC
+
+---
+
+## Summary
+
+Desktop home directory persistence was successfully validated. User files are
+preserved across sessions, browser reconnections, and pod restarts.
