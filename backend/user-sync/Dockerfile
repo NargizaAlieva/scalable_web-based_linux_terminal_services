@@ -2,6 +2,7 @@ FROM debian:13
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    ca-certificates \
     jq \
     postgresql-client \
     bash \

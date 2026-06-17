@@ -16,6 +16,11 @@ if ! id "desktopuser" &>/dev/null; then
     chown desktopuser:desktopuser /home/desktopuser/.xsession
 fi
 
+su - desktopuser -c "mkdir -p /home/desktopuser/.config/xfce4"
+echo 'startxfce4' > /home/desktopuser/.xsession
+chown desktopuser:desktopuser /home/desktopuser/.xsession
+chmod +x /home/desktopuser/.xsession
+
 /usr/sbin/xrdp-sesman &
 sleep 3
 exec /usr/sbin/xrdp --nodaemon
