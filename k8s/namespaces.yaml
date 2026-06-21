@@ -29,3 +29,11 @@ metadata:
   labels:
     project: group7
     tier: db
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea
+  labels:
+    project: group7
+    tier: devops
