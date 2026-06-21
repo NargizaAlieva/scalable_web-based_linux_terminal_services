@@ -1,0 +1,99 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: group7-postgres
+    environment:
+      POSTGRES_USER: postgres_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres}
+      POSTGRES_DB: postgres_db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/dev/postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./sql/guacamole-initdb.sql:/docker-entrypoint-initdb.d/guacamole-initdb.sql:ro
+      - ./sql/guacamole-setup.sql:/docker-entrypoint-initdb.d/guacamole-setup.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres_user -d postgres_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - group7-dev
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: group7-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me-keycloak}
+      KC_DB: postgres
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_DATABASE: postgres_db
+      KC_DB_USERNAME: postgres_user
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres}
+    volumes:
+      - ./k8s/auth/keycloak/realm-export/group7-realm.json:/opt/keycloak/data/import/group7-realm.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+    networks:
+      - group7-dev
+
+  guacd:
+    image: guacamole/guacd:latest
+    container_name: group7-guacd
+    networks:
+      - group7-dev
+
+  desktop:
+    build:
+      context: ./backend/desktop
+    image: desktop:latest
+    container_name: group7-desktop
+    ports:
+      - "3389:3389"
+    networks:
+      - group7-dev
+
+  guacamole:
+    image: guacamole/guacamole:latest
+    container_name: group7-guacamole
+    environment:
+      GUACD_HOSTNAME: guacd
+      GUACD_PORT: "4822"
+      POSTGRESQL_HOSTNAME: postgres
+      POSTGRESQL_PORT: "5432"
+      POSTGRESQL_DATABASE: guacamole_db
+      POSTGRESQL_USER: postgres_user
+      POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres}
+      OPENID_ENABLED: "true"
+      OPENID_CLIENT_ID: guacamole
+      OPENID_CLIENT_SECRET: ${GUACAMOLE_OIDC_CLIENT_SECRET:-replace-with-keycloak-guacamole-client-secret}
+      OPENID_AUTHORIZATION_ENDPOINT: http://localhost:8081/realms/group7/protocol/openid-connect/auth
+      OPENID_JWKS_ENDPOINT: http://keycloak:8080/realms/group7/protocol/openid-connect/certs
+      OPENID_ISSUER: http://localhost:8081/realms/group7
+      OPENID_REDIRECT_URI: http://localhost:8080/guacamole/
+      OPENID_USERNAME_CLAIM_TYPE: preferred_username
+      EXTENSION_PRIORITY: openid,postgresql
+    depends_on:
+      postgres:
+        condition: service_healthy
+      guacd:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      desktop:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    networks:
+      - group7-dev
+
+volumes:
+  postgres-data:
+
+networks:
+  group7-dev:
+    name: group7-dev
