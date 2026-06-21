@@ -1,0 +1,38 @@
+name: Base CI/CD Template
+
+on:
+  workflow_dispatch:
+
+jobs:
+  validate-build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts
+        run: |
+          set -eu
+          find scripts -type f -name "*.sh" -print -exec bash -n {} \;
+
+      - name: Validate Kubernetes foundation manifests
+        run: |
+          set -eu
+          test -f k8s/namespaces.yaml
+          test -d k8s/base/templates
+          test -d k8s/devops/gitea
+
+      - name: Docker image build example
+        run: |
+          set -eu
+          docker build -t group7/desktop:ci backend/desktop
+
+      - name: Deployment example
+        run: |
+          set -eu
+          if command -v kubectl >/dev/null 2>&1; then
+            kubectl apply --dry-run=client -f k8s/namespaces.yaml
+            kubectl apply --dry-run=client -f k8s/devops/gitea/gitea-service.yaml
+          else
+            echo "kubectl is not installed in this runner image; install it before enabling deployment steps."
+          fi
