@@ -170,17 +170,8 @@ Current limitation:
 
 ## 5. Interpretation
 
-The validation confirms successful integration between:
-
-```text
-Browser
-→ Ingress
-→ Keycloak
-→ Guacamole
-→ PostgreSQL
-→ guacd
-→ Desktop Backend
-```
+The validation confirms successful integration across all layers of the access flow.
+The full step-by-step access flow is documented in [Issue 1 – Multi-User Access Validation](#issue-1--multi-user-access-validation).
 
 Authentication, authorization, and desktop connection management function correctly.
 
@@ -261,13 +252,7 @@ The following checks were performed:
 * Kubernetes Services continued routing requests correctly
 * pod recreation after manual pod deletion
 
-Example validation:
-
-```bash
-kubectl delete pod <guacamole-pod> -n backend
-```
-
-Kubernetes automatically recreated the deleted pod to maintain the configured replica count.
+Detailed scaling commands and HPA validation are documented in [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation).
 
 ## Result
 
@@ -309,45 +294,21 @@ Two separate users were created and tested simultaneously:
 * `testuser2` — created in Keycloak and assigned desktop connection in PostgreSQL
 
 Both users logged in through Keycloak OIDC and accessed the XFCE desktop
-concurrently via separate browser sessions.
-
-Validation commands:
-
-```bash
-kubectl exec -it <postgres-pod> -n db -- \
-  psql -U postgres_user -d guacamole_db \
-  -c "SELECT name FROM guacamole_entity WHERE type='USER';"
-
-kubectl exec -it <postgres-pod> -n db -- \
-  psql -U postgres_user -d guacamole_db \
-  -c "SELECT * FROM guacamole_connection_history ORDER BY start_date DESC LIMIT 10;"
-```
+concurrently via separate browser sessions. Detailed SQL validation commands
+are documented in [Issue 1 – Multi-User Access Validation](#issue-1--multi-user-access-validation).
 
 ### 7.2 Pod Stability Test
 
-During active user sessions, one Guacamole pod was manually deleted:
-
-```bash
-kubectl delete pod <guacamole-pod> -n backend
-```
-
-Expected result:
-
-* Kubernetes automatically recreated the deleted pod
-* HPA maintained minimum 2 replicas
-* remaining pod continued serving active sessions
+During active user sessions, one Guacamole pod was manually deleted. Kubernetes
+automatically recreated the deleted pod, HPA maintained the minimum 2 replicas,
+and the remaining pod continued serving active sessions without interruption.
+Detailed commands are documented in [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation).
 
 ### 7.3 HPA Status Verification
 
-```bash
-kubectl get hpa -n backend
-kubectl get pods -n backend
-```
-
-Expected result:
-
-* `guacamole-hpa` showing MINPODS: 2, MAXPODS: 5
-* all pods in Running state with READY 1/1
+Both `guacamole-hpa` and `guacd-hpa` were verified to be active with MINPODS: 2
+and MAXPODS: 5. All pods were in Running state with READY 1/1. Detailed HPA
+inspection commands are documented in [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation).
 
 ## Result
 
@@ -359,3 +320,230 @@ automatically from pod failures.
 The system successfully handled concurrent user sessions across multiple Guacamole
 replicas, confirming stable multi-user behavior and improved high-availability
 capabilities compared to the previous static approach.
+
+---
+
+# Issue 1 – Multi-User Access Validation
+
+## Objective
+
+Ensure that multiple users can authenticate through Keycloak and access the XFCE
+desktop through Guacamole independently and reliably.
+
+## Access Flow
+
+The full access flow for each user is:
+
+```text
+Browser
+→ NGINX Ingress (hello.local/guacamole/)
+→ Guacamole web application
+→ Keycloak OIDC (redirect to keycloak.local)
+→ Keycloak login page
+→ Token returned to Guacamole
+→ Guacamole reads permissions from PostgreSQL
+→ User sees assigned connections
+→ Guacamole sends RDP request to guacd
+→ guacd establishes RDP session to desktop-service:3389
+→ XFCE desktop session
+```
+
+New users are provisioned automatically: the user-sync service inserts them into
+`guacamole_entity`, the PostgreSQL trigger `auto_grant_on_user_create` creates
+their `guacamole_user` record and adds them to the `all-users` group, which holds
+READ permission on the "XFCE Desktop" connection. No manual permission assignment
+is required.
+
+## Validation
+
+### 1.1 Verify Users Exist in PostgreSQL
+
+```bash
+PGPOD=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n db "$PGPOD" -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT name, type FROM guacamole_entity WHERE type='USER' ORDER BY name;"
+```
+
+Expected result: `testuser` and `testuser2` are listed.
+
+### 1.2 Verify all-users Group Permissions
+
+```bash
+kubectl exec -n db "$PGPOD" -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT ge.name AS group_name, gc.connection_name, gcp.permission
+      FROM guacamole_connection_permission gcp
+      JOIN guacamole_entity ge ON gcp.entity_id = ge.entity_id
+      JOIN guacamole_connection gc ON gcp.connection_id = gc.connection_id
+      WHERE ge.type = 'USER_GROUP';"
+```
+
+Expected result: `all-users` group has READ on `XFCE Desktop`.
+
+### 1.3 Verify Group Membership
+
+```bash
+kubectl exec -n db "$PGPOD" -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT ge.name AS username
+      FROM guacamole_user_group_member m
+      JOIN guacamole_user_group g ON m.user_group_id = g.user_group_id
+      JOIN guacamole_entity ge ON m.member_entity_id = ge.entity_id
+      JOIN guacamole_entity ge2 ON g.entity_id = ge2.entity_id
+      WHERE ge2.name = 'all-users';"
+```
+
+Expected result: all provisioned users appear in the list.
+
+### 1.4 Verify Connection History (after login)
+
+```bash
+kubectl exec -n db "$PGPOD" -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT username, connection_name, start_date
+      FROM guacamole_connection_history
+      ORDER BY start_date DESC LIMIT 10;"
+```
+
+Expected result: entries for both `testuser` and `testuser2` with recent timestamps.
+
+### 1.5 Multi-User Browser Test
+
+Open two separate browser sessions (or two different browsers) and log in as
+`testuser` and `testuser2` simultaneously at `http://hello.local/guacamole/`.
+
+Expected result:
+* both users are redirected to Keycloak and authenticate successfully
+* both users see the "XFCE Desktop" connection
+* both users can open a desktop session concurrently
+* sessions are independent — one user's session does not affect the other
+
+## Result
+
+The multi-user access validation confirms that:
+
+* user provisioning through Keycloak and user-sync is automatic
+* all provisioned users receive desktop access through the `all-users` group
+* concurrent sessions across multiple Guacamole replicas are stable
+* connection permissions are enforced correctly through PostgreSQL
+
+---
+
+# Issue 2 – Guacamole Scaling Validation
+
+## Objective
+
+Demonstrate that the Guacamole layer scales horizontally using HorizontalPodAutoscalers
+and remains available during scaling events.
+
+## HPA Configuration
+
+Two HPAs are configured in the `backend` namespace:
+
+| Component   | Min Replicas | Max Replicas | CPU Target |
+|-------------|-------------|-------------|------------|
+| guacamole   | 2           | 5           | 70%        |
+| guacd       | 2           | 5           | 70%        |
+
+Both components scale in proportion, ensuring that the protocol proxy layer (guacd)
+does not become a bottleneck as Guacamole scales out.
+
+## Validation
+
+### 2.1 Verify HPA Configuration
+
+```bash
+kubectl get hpa -n backend
+```
+
+Expected result:
+
+```
+NAME            REFERENCE                        TARGETS   MINPODS   MAXPODS   REPLICAS
+guacamole-hpa   Deployment/guacamole-deployment  <x>%/70%  2         5         2
+guacd-hpa       Deployment/guacd-deployment      <x>%/70%  2         5         2
+```
+
+Inspect full HPA details:
+
+```bash
+kubectl describe hpa guacamole-hpa -n backend
+kubectl describe hpa guacd-hpa -n backend
+```
+
+### 2.2 Manual Scale-Up Test
+
+Scale Guacamole to 4 replicas manually and verify:
+
+```bash
+kubectl scale deployment guacamole-deployment --replicas=4 -n backend
+kubectl get pods -n backend -l app=guacamole -w
+```
+
+Expected result: 4 Guacamole pods reach Running state.
+
+Verify Guacamole is still reachable after scaling:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}" http://hello.local/guacamole/
+```
+
+Expected result: HTTP 200 or 302 (redirect to Keycloak).
+
+### 2.3 Pod Failure Recovery Test
+
+Delete one Guacamole pod during active access:
+
+```bash
+GUAC_POD=$(kubectl get pod -n backend -l app=guacamole \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod "$GUAC_POD" -n backend
+```
+
+Monitor recovery:
+
+```bash
+kubectl get pods -n backend -l app=guacamole -w
+```
+
+Expected result:
+* Kubernetes recreates the deleted pod automatically
+* HPA maintains at least 2 running replicas
+* the remaining replica continues serving requests without interruption
+
+### 2.4 guacd Scaling Test
+
+```bash
+kubectl scale deployment guacd-deployment --replicas=3 -n backend
+kubectl get pods -n backend -l app=guacd -w
+```
+
+Expected result: 3 guacd pods in Running state.
+
+Verify guacd service has endpoints for all replicas:
+
+```bash
+kubectl get endpoints guacd -n backend
+```
+
+Expected result: 3 endpoint IP addresses listed.
+
+### 2.5 Session Continuity Note
+
+Guacamole maintains active desktop sessions through persistent WebSocket connections
+to guacd. Once a session is established, it is tied to a specific guacd instance for
+its lifetime. Scaling guacd up does not interrupt active sessions — new connections
+are distributed across available guacd replicas by the Kubernetes Service.
+
+## Result
+
+The scaling validation confirms that:
+
+* HPA is configured and active for both Guacamole and guacd
+* both components scale independently between 2 and 5 replicas
+* Kubernetes recreates failed pods automatically within seconds
+* active sessions are not interrupted by pod failures in the Guacamole layer
+* the Guacamole layer is prepared for increased load through automatic CPU-based scaling

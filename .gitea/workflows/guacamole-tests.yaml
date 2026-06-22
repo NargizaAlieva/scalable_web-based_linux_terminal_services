@@ -1,0 +1,85 @@
+name: Guacamole Layer Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  guacamole-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate test script syntax
+        run: |
+          set -eu
+          bash -n tests/guacamole/test-guacamole.sh
+          echo "test-guacamole.sh syntax OK"
+
+      - name: Validate Guacamole Kubernetes manifests
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          files = sorted(pathlib.Path("k8s/backend/guacamole").rglob("*.yaml"))
+
+          failed = False
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if "apiVersion:" not in text or "kind:" not in text:
+                  print(f"missing Kubernetes keys: {path}", file=sys.stderr)
+                  failed = True
+              else:
+                  print(f"checked yaml: {path}")
+
+          if failed:
+              sys.exit(1)
+          PY
+
+      - name: Verify required manifest files exist
+        run: |
+          set -eu
+          test -f k8s/backend/guacamole/guacamole-deployment.yaml
+          test -f k8s/backend/guacamole/guacamole-service.yaml
+          test -f k8s/backend/guacamole/guacamole-hpa.yaml
+          test -f k8s/backend/guacamole/guacamole-db-secret.yaml
+          test -f k8s/backend/guacamole/guacd-deployment.yaml
+          test -f k8s/backend/guacamole/guacd-service.yaml
+          test -f k8s/backend/guacamole/guacd-hpa.yaml
+          echo "all required Guacamole manifests present"
+
+      - name: Verify HPA configuration values
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          def check_hpa(path, expected_min, expected_max, expected_cpu):
+              text = pathlib.Path(path).read_text()
+              errors = []
+              if f"minReplicas: {expected_min}" not in text:
+                  errors.append(f"minReplicas should be {expected_min}")
+              if f"maxReplicas: {expected_max}" not in text:
+                  errors.append(f"maxReplicas should be {expected_max}")
+              if f"averageUtilization: {expected_cpu}" not in text:
+                  errors.append(f"averageUtilization should be {expected_cpu}")
+              if errors:
+                  print(f"[FAIL] {path}: {', '.join(errors)}", file=sys.stderr)
+                  return False
+              print(f"[OK] {path}: minReplicas={expected_min}, maxReplicas={expected_max}, cpu={expected_cpu}%")
+              return True
+
+          ok = True
+          ok &= check_hpa("k8s/backend/guacamole/guacamole-hpa.yaml", 2, 5, 70)
+          ok &= check_hpa("k8s/backend/guacamole/guacd-hpa.yaml",      2, 5, 70)
+          sys.exit(0 if ok else 1)
+          PY
+
+      - name: Run live Guacamole tests (cluster required)
+        if: ${{ vars.RUN_LIVE_TESTS == 'true' }}
+        run: |
+          set -eu
+          bash tests/guacamole/test-guacamole.sh
