@@ -1,0 +1,105 @@
+name: Desktop Backend Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  desktop-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate test script syntax
+        run: |
+          set -eu
+          bash -n tests/desktop/test-desktop.sh
+          echo "test-desktop.sh syntax OK"
+
+      - name: Validate Desktop Kubernetes manifests
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          files = sorted(pathlib.Path("k8s/backend/desktop").rglob("*.yaml"))
+
+          failed = False
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if "apiVersion:" not in text or "kind:" not in text:
+                  print(f"missing Kubernetes keys: {path}", file=sys.stderr)
+                  failed = True
+              else:
+                  print(f"checked yaml: {path}")
+
+          if failed:
+              sys.exit(1)
+          PY
+
+      - name: Verify required manifest files exist
+        run: |
+          set -eu
+          test -f k8s/backend/desktop/deployment.yaml
+          test -f k8s/backend/desktop/service.yaml
+          test -f k8s/backend/desktop/desktop-hpa.yaml
+          test -f k8s/backend/desktop/desktop-secret.yaml
+          test -f k8s/backend/desktop/user-home-pvc.yaml
+          echo "all required desktop manifests present"
+
+      - name: Verify image build context exists
+        run: |
+          set -eu
+          test -f backend/desktop/Dockerfile
+          test -f backend/desktop/entrypoint.sh
+          test -f backend/desktop/create-user.sh
+          test -f backend/desktop/xrdp-sesman
+          echo "desktop image build context present"
+
+      - name: Verify HPA configuration values
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/backend/desktop/desktop-hpa.yaml").read_text()
+          errors = []
+          if "minReplicas: 3" not in text:
+              errors.append("minReplicas should be 3")
+          if "maxReplicas: 5" not in text:
+              errors.append("maxReplicas should be 5")
+          if "averageUtilization: 70" not in text:
+              errors.append("averageUtilization should be 70")
+          if errors:
+              print(f"[FAIL] desktop-hpa.yaml: {', '.join(errors)}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] desktop-hpa.yaml: minReplicas=3, maxReplicas=5, cpu=70%")
+          PY
+
+      - name: Verify deployment mounts persistent /home volume
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/backend/desktop/deployment.yaml").read_text()
+          errors = []
+          if "mountPath: /home" not in text:
+              errors.append("deployment must mount a volume at /home")
+          if "desktop-home-pvc" not in text:
+              errors.append("deployment must reference claim desktop-home-pvc")
+          if "containerPort: 3389" not in text:
+              errors.append("deployment must expose containerPort 3389")
+          if errors:
+              print(f"[FAIL] deployment.yaml: {', '.join(errors)}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] deployment.yaml: /home PVC mount + port 3389 present")
+          PY
+
+      - name: Run live desktop tests (cluster required)
+        if: ${{ vars.RUN_LIVE_TESTS == 'true' }}
+        run: |
+          set -eu
+          bash tests/desktop/test-desktop.sh
