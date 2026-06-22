@@ -8,7 +8,8 @@ metadata:
     project: group7
 spec:
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
+  storageClassName: nfs
   resources:
     requests:
       storage: 5Gi
