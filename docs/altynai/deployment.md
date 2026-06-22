@@ -29,9 +29,12 @@ The structure includes:
 
 * guacd-deployment.yaml
 * guacd-service.yaml
+* guacd-hpa.yaml
 * guacamole-deployment.yaml
 * guacamole-service.yaml
+* guacamole-hpa.yaml
 * guacamole-db-secret.yaml
+* guacamole-configmap.yaml
 
 This separation allows independent configuration and management of each component.
 
@@ -55,6 +58,10 @@ It runs as a container responsible for handling remote desktop protocol communic
 
 A corresponding Service exposes guacd internally on port `4822`.
 
+A HorizontalPodAutoscaler (guacd-hpa) manages automatic scaling between 2 and 5 replicas based on CPU utilization at 70%.
+
+Readiness and liveness probes are configured on TCP port 4822 to ensure traffic is only routed to healthy guacd instances and that unresponsive pods are automatically restarted.
+
 ---
 
 ### 5.2 guacamole
@@ -65,7 +72,9 @@ It provides the user interface accessible through a browser.
 
 A Service exposes the application internally on port `8080`.
 
-The deployment supports horizontal scaling through Kubernetes replicas.
+A HorizontalPodAutoscaler (guacamole-hpa) manages automatic scaling between 2 and 5 replicas based on CPU utilization at 70%.
+
+Readiness and liveness probes are configured on HTTP path `/guacamole/` to ensure traffic is only routed to fully started pods.
 
 ---
 
@@ -186,11 +195,13 @@ This ensures that the Guacamole layer can dynamically connect to the desktop bac
 
 ## 13. Scalability and Availability
 
-The Guacamole deployment supports horizontal scaling through Kubernetes Deployments.
+Both Guacamole and guacd are configured for horizontal scaling using HorizontalPodAutoscalers.
 
-Multiple Guacamole replicas can run simultaneously while Kubernetes Services provide load balancing between instances.
+Guacamole scales between 2 and 5 replicas and guacd scales between 2 and 5 replicas, both triggered at 70% average CPU utilization. This ensures that the protocol proxy layer scales in proportion to the web application layer and does not become a bottleneck under load.
 
-The deployment also benefits from Kubernetes self-healing capabilities. If a Guacamole pod fails or is deleted, Kubernetes automatically creates a replacement pod to maintain the desired replica count.
+Kubernetes Services provide load balancing across all running replicas for both components.
+
+Health probes on both deployments ensure that traffic is only routed to ready pods and that unresponsive pods are automatically restarted without manual intervention.
 
 This architecture improves availability and prepares the system for larger workloads and multi-user environments.
 

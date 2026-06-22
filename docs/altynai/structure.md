@@ -160,11 +160,13 @@ The deployment consists of:
 
 * Deployment
 * Service
+* HorizontalPodAutoscaler
 
 ### guacd
 
 * Deployment
 * Service
+* HorizontalPodAutoscaler
 
 ### Database Integration
 
@@ -187,21 +189,22 @@ This structure allows independent scaling and management of each component.
 
 ## Scalability Structure
 
-The Guacamole deployment supports horizontal scaling through Kubernetes Deployments.
+Both Guacamole and guacd support horizontal scaling through HorizontalPodAutoscalers (HPA).
 
-Multiple Guacamole replicas can run simultaneously:
+Guacamole scales between 2 and 5 replicas based on CPU utilization. guacd scales between 2 and 5 replicas using the same policy, ensuring that the protocol proxy layer keeps pace with the web application layer.
 
 ```text
-Guacamole Replica 1
-Guacamole Replica 2
-Guacamole Replica 3
+Guacamole Replica 1  ──┐
+Guacamole Replica 2  ──┤──► guacd Replica 1
+Guacamole Replica N  ──┘    guacd Replica 2
+                             guacd Replica N
 ```
 
 Kubernetes Services distribute traffic between replicas through load balancing.
 
-If a replica fails, Kubernetes automatically recreates the missing pod to maintain the configured replica count.
+If a replica fails, Kubernetes automatically recreates the missing pod to maintain the configured minimum replica count.
 
-This architecture provides basic high-availability behavior and prepares the system for larger workloads.
+Health probes (readinessProbe and livenessProbe) are configured on both components to ensure traffic is only routed to fully started pods and that unresponsive pods are automatically restarted.
 
 ---
 
@@ -216,9 +219,12 @@ k8s/
 │   └── guacamole/
 │       ├── guacamole-deployment.yaml
 │       ├── guacamole-service.yaml
+│       ├── guacamole-hpa.yaml
+│       ├── guacamole-db-secret.yaml
+│       ├── guacamole-configmap.yaml
 │       ├── guacd-deployment.yaml
 │       ├── guacd-service.yaml
-│       └── guacamole-db-secret.yaml
+│       └── guacd-hpa.yaml
 │
 ├── auth/
 │   └── keycloak/
@@ -227,7 +233,7 @@ k8s/
 │
 sql/
 ├── guacamole-initdb.sql
-└── guacamole-demo-data.sql
+└── guacamole-setup.sql
 
 infra/
 └── kind-cluster.yaml

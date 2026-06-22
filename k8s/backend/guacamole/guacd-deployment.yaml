@@ -33,3 +33,16 @@ spec:
 
           ports:
             - containerPort: 4822
+
+          readinessProbe:
+            tcpSocket:
+              port: 4822
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 4822
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
