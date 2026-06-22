@@ -6,7 +6,7 @@ while true; do
   echo "[sync] Fetching Keycloak token..."
 
   TOKEN=$(curl -sf -X POST \
-    "http://keycloak-service.auth.svc.cluster.local:8080/realms/master/protocol/openid-connect/token" \
+    "http://keycloak-service.auth.svc.cluster.local:8080/auth/realms/master/protocol/openid-connect/token" \
     -d "client_id=admin-cli" \
     -d "username=${KC_ADMIN}" \
     -d "password=${KC_ADMIN_PASSWORD}" \
@@ -19,7 +19,7 @@ while true; do
   fi
 
   USERS=$(curl -sf \
-    "http://keycloak-service.auth.svc.cluster.local:8080/admin/realms/group7/users?max=1000" \
+    "http://keycloak-service.auth.svc.cluster.local:8080/auth/admin/realms/group7/users?max=1000" \
     -H "Authorization: Bearer ${TOKEN}" | jq -r '.[].username')
 
   if [ -z "$USERS" ]; then
