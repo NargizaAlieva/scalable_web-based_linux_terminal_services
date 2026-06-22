@@ -19,6 +19,15 @@ spec:
         tier: backend
         project: group7
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: desktop
+                topologyKey: kubernetes.io/hostname
       containers:
         - name: desktop
           image: desktop:latest
@@ -44,7 +53,7 @@ spec:
           livenessProbe:
             tcpSocket:
               port: 3389
-            initialDelaySeconds: 30
+            initialDelaySeconds: 60
             periodSeconds: 10
             failureThreshold: 3
           volumeMounts:
