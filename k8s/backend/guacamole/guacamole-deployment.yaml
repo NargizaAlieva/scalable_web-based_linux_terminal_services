@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: guacamole
-          image: guacamole/guacamole:latest
+          image: guacamole/guacamole:1.6.0
           
           resources:
             requests:
@@ -73,7 +73,6 @@ spec:
                   name: guacamole-db-secret
                   key: POSTGRESQL_PASSWORD
 
-            # -------- Enable OpenID (Keycloak) --------
             - name: OPENID_ENABLED
               value: "true"
 
@@ -97,6 +96,5 @@ spec:
             - name: OPENID_USERNAME_CLAIM_TYPE
               value: "preferred_username"
 
-            # -------- Force OIDC login --------
             - name: EXTENSION_PRIORITY
               value: "openid,postgresql"
