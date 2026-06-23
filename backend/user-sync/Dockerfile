@@ -1,6 +1,7 @@
 FROM debian:13
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
     jq \
@@ -8,12 +9,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl -sLO https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl && \
-    chmod +x kubectl && \
-    mv kubectl /usr/local/bin/kubectl
+RUN curl -fsSLo /usr/local/bin/kubectl \
+    https://dl.k8s.io/release/v1.34.0/bin/linux/amd64/kubectl \
+    && chmod +x /usr/local/bin/kubectl
 
 COPY sync.sh /usr/local/bin/sync.sh
 
-RUN chmod +x /usr/local/bin/sync.sh
+RUN sed -i 's/\r$//' /usr/local/bin/sync.sh \
+    && chmod +x /usr/local/bin/sync.sh
 
 CMD ["/usr/local/bin/sync.sh"]
