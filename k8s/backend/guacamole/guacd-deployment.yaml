@@ -22,7 +22,7 @@ spec:
       containers:
         - name: guacd
           image: guacamole/guacd:1.6.0
-          
+
           resources:
             requests:
               cpu: "100m"
@@ -32,17 +32,24 @@ spec:
               memory: "256Mi"
 
           ports:
-            - containerPort: 4822
+            - name: guacd
+              containerPort: 4822
+              protocol: TCP
+
+          startupProbe:
+            tcpSocket:
+              port: guacd
+            periodSeconds: 5
+            failureThreshold: 12
 
           readinessProbe:
             tcpSocket:
-              port: 4822
-            initialDelaySeconds: 10
+              port: guacd
             periodSeconds: 5
             failureThreshold: 6
+
           livenessProbe:
             tcpSocket:
-              port: 4822
-            initialDelaySeconds: 30
+              port: guacd
             periodSeconds: 10
             failureThreshold: 3
