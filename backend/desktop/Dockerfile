@@ -18,6 +18,9 @@ RUN apt-get update && apt-get install -y \
 
 RUN echo "startxfce4" > /etc/skel/.xsession
 
+RUN sed -i 's/^HOME_MODE.*/HOME_MODE\t0700/' /etc/login.defs \
+    && grep -q '^HOME_MODE' /etc/login.defs || echo "HOME_MODE 0700" >> /etc/login.defs
+
 COPY create-user.sh /usr/local/bin/create-user.sh
 RUN sed -i 's/\r$//' /usr/local/bin/create-user.sh && chmod +x /usr/local/bin/create-user.sh
 
