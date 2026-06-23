@@ -1,0 +1,146 @@
+name: Database Layer Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate test script syntax
+        run: |
+          set -eu
+          bash -n scripts/db-test.sh
+          echo "db-test.sh syntax OK"
+
+      - name: Validate database Kubernetes manifests
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          files = sorted(pathlib.Path("k8s/db").rglob("*.yaml"))
+
+          failed = False
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if "apiVersion:" not in text or "kind:" not in text:
+                  print(f"missing Kubernetes keys: {path}", file=sys.stderr)
+                  failed = True
+              else:
+                  print(f"checked yaml: {path}")
+
+          if failed:
+              sys.exit(1)
+          PY
+
+      - name: Verify required manifest files exist
+        run: |
+          set -eu
+          test -f k8s/db/postgres/cnpg-cluster.yaml
+          test -f k8s/db/postgres/cnpg-secret.yaml
+          test -f k8s/db/postgres/cnpg-scheduled-backup.yaml
+          test -f k8s/db/minio/minio-deployment.yaml
+          test -f k8s/db/minio/minio-service.yaml
+          test -f k8s/db/minio/minio-secret.yaml
+          test -f k8s/db/minio/minio-pvc.yaml
+          test -f k8s/db/minio/minio-init-job.yaml
+          echo "all required database manifests present"
+
+      - name: Verify PostgreSQL cluster configuration
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/db/postgres/cnpg-cluster.yaml").read_text()
+          failed = False
+
+          if "instances: 3" not in text:
+              print("[FAIL] PostgreSQL cluster should have 3 instances", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] PostgreSQL instances: 3")
+
+          if "guacamole_db" not in text:
+              print("[FAIL] guacamole_db not found in cluster bootstrap", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] guacamole_db present in bootstrap SQL")
+
+          if "cnpg-backup" not in text:
+              print("[FAIL] backup destination cnpg-backup not configured", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] backup destination configured")
+
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Verify Guacamole SQL setup scripts exist
+        run: |
+          set -eu
+          test -f sql/guacamole-initdb.sql
+          test -f sql/guacamole-setup.sql
+          echo "Guacamole SQL scripts present"
+
+      - name: Verify guacamole-setup.sql contains required objects
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("sql/guacamole-setup.sql").read_text()
+          failed = False
+
+          checks = {
+              "XFCE Desktop connection":     "XFCE Desktop",
+              "all-users group":             "all-users",
+              "connection permission":       "guacamole_connection_permission",
+              "auto-provision trigger":      "auto_provision_oidc_user",
+          }
+
+          for desc, token in checks.items():
+              if token in text:
+                  print(f"[OK] {desc} found")
+              else:
+                  print(f"[FAIL] {desc} missing (token: '{token}')", file=sys.stderr)
+                  failed = True
+
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Verify MinIO backup endpoint matches cluster config
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          cluster = pathlib.Path("k8s/db/postgres/cnpg-cluster.yaml").read_text()
+          failed = False
+
+          if "minio-service.db.svc.cluster.local" not in cluster:
+              print("[FAIL] MinIO endpoint not found in cnpg-cluster.yaml", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] MinIO endpoint configured in cluster backup")
+
+          if "s3://cnpg-backup/" not in cluster:
+              print("[FAIL] backup bucket s3://cnpg-backup/ not found", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] backup bucket s3://cnpg-backup/ configured")
+
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Run live database tests (cluster required)
+        if: ${{ vars.RUN_LIVE_TESTS == 'true' }}
+        run: |
+          set -eu
+          bash scripts/db-test.sh

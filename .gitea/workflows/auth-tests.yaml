@@ -1,0 +1,136 @@
+name: Auth Layer Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  auth-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate test script syntax
+        run: |
+          set -eu
+          bash -n scripts/auth-test.sh
+          echo "auth-test.sh syntax OK"
+
+      - name: Validate Keycloak Kubernetes manifests
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          files = sorted(pathlib.Path("k8s/auth").rglob("*.yaml"))
+
+          failed = False
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if "apiVersion:" not in text or "kind:" not in text:
+                  print(f"missing Kubernetes keys: {path}", file=sys.stderr)
+                  failed = True
+              else:
+                  print(f"checked yaml: {path}")
+
+          if failed:
+              sys.exit(1)
+          PY
+
+      - name: Verify required manifest files exist
+        run: |
+          set -eu
+          test -f k8s/auth/keycloak/deployment.yaml
+          test -f k8s/auth/keycloak/service.yaml
+          test -f k8s/auth/keycloak/keycloak-hpa.yaml
+          test -f k8s/auth/keycloak/keycloak-ingress.yaml
+          test -f k8s/auth/keycloak/secret.yaml
+          test -f k8s/auth/keycloak/realm-configmap.yaml
+          test -f k8s/auth/user-sync-deployment.yaml
+          test -f k8s/auth/user-sync-rbac.yaml
+          echo "all required auth manifests present"
+
+      - name: Verify Keycloak HPA configuration
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          def check_hpa(path, expected_min, expected_max, expected_cpu):
+              text = pathlib.Path(path).read_text()
+              errors = []
+              if f"minReplicas: {expected_min}" not in text:
+                  errors.append(f"minReplicas should be {expected_min}")
+              if f"maxReplicas: {expected_max}" not in text:
+                  errors.append(f"maxReplicas should be {expected_max}")
+              if f"averageUtilization: {expected_cpu}" not in text:
+                  errors.append(f"averageUtilization should be {expected_cpu}")
+              if errors:
+                  print(f"[FAIL] {path}: {', '.join(errors)}", file=sys.stderr)
+                  return False
+              print(f"[OK] {path}: minReplicas={expected_min}, maxReplicas={expected_max}, cpu={expected_cpu}%")
+              return True
+
+          ok = check_hpa("k8s/auth/keycloak/keycloak-hpa.yaml", 2, 5, 80)
+          sys.exit(0 if ok else 1)
+          PY
+
+      - name: Verify OIDC endpoints contain /auth prefix
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/backend/guacamole/guacamole-deployment.yaml").read_text()
+          failed = False
+
+          checks = [
+              ("OPENID_AUTHORIZATION_ENDPOINT", "/auth/realms/"),
+              ("OPENID_JWKS_ENDPOINT",           "/auth/realms/"),
+              ("OPENID_ISSUER",                  "/auth/realms/"),
+          ]
+
+          for env_var, expected in checks:
+              lines = [l for l in text.splitlines() if env_var in l or (text.splitlines().index(l) > 0)]
+
+          # check all three values contain /auth/realms/
+          for env_var, expected in checks:
+              idx = text.find(env_var)
+              if idx == -1:
+                  print(f"[FAIL] {env_var} not found in guacamole-deployment.yaml", file=sys.stderr)
+                  failed = True
+                  continue
+              snippet = text[idx:idx+200]
+              if expected not in snippet:
+                  print(f"[FAIL] {env_var} missing '{expected}' — OIDC URLs must include /auth prefix", file=sys.stderr)
+                  failed = True
+              else:
+                  print(f"[OK] {env_var} contains '{expected}'")
+
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Verify user-sync Dockerfile exists
+        run: |
+          set -eu
+          test -f backend/user-sync/Dockerfile
+          test -f backend/user-sync/sync.sh
+          echo "user-sync build files present"
+
+      - name: Verify user-sync sync.sh uses /auth prefix
+        run: |
+          set -eu
+          grep -q "/auth/realms/master/protocol/openid-connect/token" backend/user-sync/sync.sh \
+            && echo "[OK] sync.sh token URL contains /auth prefix" \
+            || { echo "[FAIL] sync.sh token URL missing /auth prefix"; exit 1; }
+          grep -q "/auth/admin/realms/group7/users" backend/user-sync/sync.sh \
+            && echo "[OK] sync.sh users URL contains /auth prefix" \
+            || { echo "[FAIL] sync.sh users URL missing /auth prefix"; exit 1; }
+
+      - name: Run live auth tests (cluster required)
+        if: ${{ vars.RUN_LIVE_TESTS == 'true' }}
+        run: |
+          set -eu
+          bash scripts/auth-test.sh

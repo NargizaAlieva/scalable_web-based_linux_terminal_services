@@ -26,12 +26,12 @@ kubectl get hpa keycloak-hpa -n auth &>/dev/null \
   && ok "Keycloak HPA exists" \
   || fail "Keycloak HPA missing"
 
-# OIDC config endpoint (guacamole realm)
+# OIDC config endpoint (group7 realm)
 STATUS=$(kubectl exec -n auth "$KC_POD" -- \
   curl -s -o /dev/null -w "%{http_code}" \
-  http://localhost:8080/auth/realms/guacamole/.well-known/openid-configuration || echo 000)
+  http://localhost:8080/auth/realms/group7/.well-known/openid-configuration || echo 000)
 [ "$STATUS" = "200" ] \
-  && ok "Keycloak OIDC config (guacamole realm) → $STATUS" \
+  && ok "Keycloak OIDC config (group7 realm) → $STATUS" \
   || fail "Keycloak OIDC config → $STATUS"
 
 # Keycloak HA: delete one pod, verify service stays up
@@ -73,7 +73,7 @@ kubectl exec -n auth "$USERSYNC_POD" -- \
 
 # user-sync can reach PostgreSQL
 kubectl exec -n auth "$USERSYNC_POD" -- \
-  sh -c "nc -z postgres-rw.db.svc.cluster.local 5432 2>/dev/null && echo open" \
+  sh -c "nc -z postgres-cluster-rw.db.svc.cluster.local 5432 2>/dev/null && echo open" \
   | grep -q "open" \
   && ok "user-sync → PostgreSQL:5432 reachable" \
   || fail "user-sync → PostgreSQL:5432 not reachable"

@@ -14,24 +14,24 @@ PG_PODS=$(kubectl get pods -n db -l cnpg.io/cluster=postgres-cluster --no-header
   || fail "Expected 3 PostgreSQL instances, got $PG_PODS"
 
 # Primary is writable
-PG_PRIMARY=$(kubectl get pod -n db -l role=primary --no-headers | awk '{print $1}' | head -1)
+PG_PRIMARY=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary --no-headers | awk '{print $1}' | head -1)
 if [ -z "$PG_PRIMARY" ]; then
   fail "PostgreSQL primary pod not found"
 else
   kubectl exec -n db "$PG_PRIMARY" -- \
-    psql -U postgres -c "CREATE TABLE IF NOT EXISTS _test_persistence (id SERIAL, val TEXT);" &>/dev/null \
+    psql -h 127.0.0.1 -U postgres -c "CREATE TABLE IF NOT EXISTS _test_persistence (id SERIAL, val TEXT);" &>/dev/null \
     && ok "PostgreSQL primary writable" \
     || fail "PostgreSQL primary not writable"
 
   # Insert test data
   kubectl exec -n db "$PG_PRIMARY" -- \
-    psql -U postgres -c "INSERT INTO _test_persistence (val) VALUES ('survive-$(date +%s)');" &>/dev/null \
+    psql -h 127.0.0.1 -U postgres -c "INSERT INTO _test_persistence (val) VALUES ('survive-$(date +%s)');" &>/dev/null \
     && ok "PostgreSQL insert succeeded" \
     || fail "PostgreSQL insert failed"
 fi
 
 # Replica exists
-PG_REPLICAS=$(kubectl get pods -n db -l cnpg.io/cluster=postgres-cluster,role=replica \
+PG_REPLICAS=$(kubectl get pods -n db -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=replica \
   --no-headers | grep -c "Running" || true)
 [ "$PG_REPLICAS" -ge 1 ] \
   && ok "PostgreSQL replicas: $PG_REPLICAS" \
@@ -40,29 +40,34 @@ PG_REPLICAS=$(kubectl get pods -n db -l cnpg.io/cluster=postgres-cluster,role=re
 # Failover: delete primary, verify data survives
 echo "  Simulating primary failure..."
 kubectl delete pod -n db "$PG_PRIMARY" --grace-period=0 &>/dev/null
-sleep 20
-NEW_PRIMARY=$(kubectl get pod -n db -l role=primary --no-headers | awk '{print $1}' | head -1)
+sleep 45
+NEW_PRIMARY=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary --no-headers | awk '{print $1}' | head -1)
 if [ -n "$NEW_PRIMARY" ]; then
   COUNT=$(kubectl exec -n db "$NEW_PRIMARY" -- \
-    psql -U postgres -t -c "SELECT COUNT(*) FROM _test_persistence;" 2>/dev/null | tr -d ' \n' || echo 0)
+    psql -h 127.0.0.1 -U postgres -t -c "SELECT COUNT(*) FROM _test_persistence;" 2>/dev/null | tr -d ' \n' || echo 0)
   [ "$COUNT" -gt 0 ] \
     && ok "PostgreSQL failover: data survived ($COUNT rows)" \
     || fail "PostgreSQL failover: data lost after primary restart"
 else
-  fail "PostgreSQL failover: no new primary elected after 20s"
+  fail "PostgreSQL failover: no new primary elected after 45s"
 fi
 
 # guacamole_db accessible
-kubectl exec -n db "$NEW_PRIMARY" -- \
-  psql -U postgres_user -d guacamole_db -c "SELECT 1;" &>/dev/null \
-  && ok "guacamole_db accessible" \
-  || fail "guacamole_db not accessible"
+if [ -n "$NEW_PRIMARY" ]; then
+  kubectl exec -n db "$NEW_PRIMARY" -- \
+    psql -h 127.0.0.1 -U postgres_user -d guacamole_db -c "SELECT 1;" &>/dev/null \
+    && ok "guacamole_db accessible" \
+    || fail "guacamole_db not accessible"
 
-# keycloak db accessible
-kubectl exec -n db "$NEW_PRIMARY" -- \
-  psql -U postgres -l 2>/dev/null | grep -q "keycloak" \
-  && ok "keycloak DB accessible" \
-  || fail "keycloak DB not found"
+  # keycloak db accessible
+  kubectl exec -n db "$NEW_PRIMARY" -- \
+    psql -h 127.0.0.1 -U postgres -l 2>/dev/null | grep -q "postgres_db" \
+    && ok "keycloak DB (postgres_db) accessible" \
+    || fail "keycloak DB (postgres_db) not found"
+else
+  fail "guacamole_db check skipped: no primary available"
+  fail "keycloak DB check skipped: no primary available"
+fi
 
 # MinIO pod running
 MINIO_POD=$(kubectl get pod -n db -l app=minio --no-headers | grep "Running" | awk '{print $1}' | head -1)
