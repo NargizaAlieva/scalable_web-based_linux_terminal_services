@@ -1,0 +1,29 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: guacamole-pdb
+  namespace: backend
+  labels:
+    app: guacamole
+    tier: backend
+    project: group7
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: guacamole
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: guacd-pdb
+  namespace: backend
+  labels:
+    app: guacd
+    tier: backend
+    project: group7
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: guacd
