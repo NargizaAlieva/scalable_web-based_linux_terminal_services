@@ -1,0 +1,14 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: desktop-pdb
+  namespace: backend
+  labels:
+    app: desktop
+    tier: backend
+    project: group7
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: desktop
