@@ -623,21 +623,14 @@ Expected result: `2` for both.
 
 ## 8.3 Session Affinity Validation
 
-Session affinity on the Guacamole service ensures users are consistently routed to the same pod.
+Session affinity is handled at the ingress level through cookie-based routing. Verify the annotation is present on the ingress:
 
 ```bash
-kubectl get service guacamole-service -n backend \
-  -o jsonpath='{.spec.sessionAffinity}'
+kubectl get ingress guacamole-ingress -n backend \
+  -o jsonpath='{.metadata.annotations}'
 ```
 
-Expected result: `ClientIP`
-
-```bash
-kubectl get service guacamole-service -n backend \
-  -o jsonpath='{.spec.sessionAffinityConfig.clientIP.timeoutSeconds}'
-```
-
-Expected result: `10800`
+Expected result: `nginx.ingress.kubernetes.io/affinity: cookie` and `nginx.ingress.kubernetes.io/session-cookie-name: GUACAMOLE_ROUTE` are present.
 
 ---
 

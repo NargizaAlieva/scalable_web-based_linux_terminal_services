@@ -76,7 +76,7 @@ The Guacamole web application is deployed as a Kubernetes Deployment with a base
 
 It provides the user interface accessible through a browser.
 
-A Service exposes the application internally on port `8080` with `sessionAffinity: ClientIP` enabled, ensuring that requests from the same user are consistently routed to the same Guacamole replica. The session affinity timeout is set to 10800 seconds (3 hours), covering typical desktop session durations.
+A Service exposes the application internally on port `8080`. Session affinity for browser clients is handled at the ingress level through cookie-based routing (`GUACAMOLE_ROUTE`), ensuring that requests from the same user are consistently routed to the same Guacamole replica.
 
 A HorizontalPodAutoscaler (guacamole-hpa) manages automatic scaling between 2 and 5 replicas based on CPU utilization at 70%.
 
@@ -213,7 +213,7 @@ Both deployments are configured with a baseline replica count of 2, matching the
 
 Pod anti-affinity rules on both Guacamole and guacd prevent multiple replicas from being scheduled on the same node. This distributes the workload across worker nodes and ensures that a single node failure does not take down all instances of either component.
 
-Session affinity on the Guacamole service ensures that each user's requests are consistently routed to the same pod. This prevents session interruptions caused by load balancer routing changes during active desktop sessions.
+Session affinity is handled at the ingress level through cookie-based routing (`GUACAMOLE_ROUTE`), which works correctly even behind NAT and proxies. This prevents session interruptions caused by load balancer routing changes during active desktop sessions.
 
 PodDisruptionBudgets on both components protect against simultaneous pod removal during node drains or rolling updates.
 
