@@ -20,9 +20,17 @@ spec:
         project: group7
     spec:
       serviceAccountName: keycloak-sa
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 2
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: keycloak
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:26.0
+          image: quay.io/keycloak/keycloak:26.6.3
           args:
             - start
             - --import-realm
@@ -45,6 +53,12 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KEYCLOAK_ADMIN_PASSWORD
+
+            - name: GUACAMOLE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secret
+                  key: GUACAMOLE_OIDC_CLIENT_SECRET
 
             - name: KC_DB
               value: postgres
@@ -71,7 +85,7 @@ spec:
               value: ispn
 
             - name: KC_CACHE_STACK
-              value: kubernetes
+              value: jdbc-ping
 
             - name: KC_HTTP_RELATIVE_PATH
               value: "/auth"
@@ -80,7 +94,7 @@ spec:
               value: "true"
 
             - name: JAVA_OPTS_APPEND
-              value: "-Djgroups.dns.query=keycloak-headless.auth.svc.cluster.local -XX:+UseContainerSupport -XX:MaxRAMPercentage=70.0"
+              value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=70.0"
 
             - name: KC_PROXY_HEADERS
               value: xforwarded
@@ -93,7 +107,7 @@ spec:
 
           startupProbe:
             httpGet:
-              path: /health/started
+              path: /auth/health/started
               port: 9000
             initialDelaySeconds: 30
             periodSeconds: 10
@@ -101,14 +115,14 @@ spec:
 
           readinessProbe:
             httpGet:
-              path: /health/ready
+              path: /auth/health/ready
               port: 9000
             periodSeconds: 10
             failureThreshold: 6
 
           livenessProbe:
             httpGet:
-              path: /health/live
+              path: /auth/health/live
               port: 9000
             periodSeconds: 20
             failureThreshold: 3
