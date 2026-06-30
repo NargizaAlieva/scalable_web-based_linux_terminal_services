@@ -124,18 +124,18 @@ if [ -n "$PGPOD" ]; then
     && ok "all-users group has READ permission on connection" \
     || fail "all-users group has no connection permissions"
 
-  USER_COUNT=$(kubectl exec -n db "$PGPOD" -- \
-    psql -U postgres_user -d guacamole_db -tAc \
-    "SELECT COUNT(*) FROM guacamole_entity WHERE type='USER';" \
-    2>/dev/null | tr -d ' \n' || echo 0)
-  [ "$USER_COUNT" -ge 1 ] \
-    && ok "Guacamole users in DB: $USER_COUNT" \
-    || fail "No users found in guacamole_db"
 else
   fail "No PostgreSQL primary pod found — skipping DB tests"
 fi
 
 # ── Self-healing: pod recreation ──────────────────────────────────────────────
+
+OIDC_GROUPS_CLAIM=$(kubectl get deployment guacamole-deployment -n backend \
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="guacamole")].env[?(@.name=="OPENID_GROUPS_CLAIM_TYPE")].value}' \
+  2>/dev/null || true)
+[ "$OIDC_GROUPS_CLAIM" = "groups" ] \
+  && ok "Guacamole maps authorization from the OIDC groups claim" \
+  || fail "OPENID_GROUPS_CLAIM_TYPE is not configured as groups"
 
 echo "  Testing self-healing: deleting one Guacamole pod..."
 DEL_POD=$(kubectl get pod -n backend -l app=guacamole \

@@ -102,7 +102,7 @@ jobs:
               "XFCE Desktop connection":     "XFCE Desktop",
               "all-users group":             "all-users",
               "connection permission":       "guacamole_connection_permission",
-              "auto-provision trigger":      "auto_provision_oidc_user",
+              "OIDC group association":      "groups by name",
           }
 
           for desc, token in checks.items():

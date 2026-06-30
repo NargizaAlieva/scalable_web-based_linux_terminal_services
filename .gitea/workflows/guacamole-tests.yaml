@@ -160,7 +160,44 @@ jobs:
           print("[OK] guacamole-networkpolicy.yaml: all required ports and policies present")
           PY
 
-      - name: Verify sync script handles user removal
+      - name: Verify OIDC group authorization
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import json, pathlib, sys
+
+          deployment = pathlib.Path("k8s/backend/guacamole/guacamole-deployment.yaml").read_text()
+          realm = json.loads(pathlib.Path(
+              "k8s/auth/keycloak/realm-export/group7-realm.json"
+          ).read_text())
+          errors = []
+
+          if "OPENID_GROUPS_CLAIM_TYPE" not in deployment or "value: \"groups\"" not in deployment:
+              errors.append("Guacamole does not read the OIDC groups claim")
+
+          default_role = next(
+              role for role in realm["roles"]["realm"]
+              if role["name"] == "default-roles-group7"
+          )
+          if "all-users" not in default_role["composites"]["realm"]:
+              errors.append("all-users is not assigned through the default realm role")
+
+          client = next(client for client in realm["clients"] if client["clientId"] == "guacamole")
+          mappers = client.get("protocolMappers", [])
+          if not any(
+              mapper.get("config", {}).get("claim.name") == "groups"
+              and mapper.get("config", {}).get("id.token.claim") == "true"
+              for mapper in mappers
+          ):
+              errors.append("Guacamole client does not emit groups in the ID token")
+
+          if errors:
+              print(f"[FAIL] OIDC group authorization: {', '.join(errors)}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] Keycloak emits all-users and Guacamole consumes the groups claim")
+          PY
+
+      - name: Verify sync script only manages Linux users
         run: |
           set -eu
           python3 - <<'PY'
@@ -169,17 +206,19 @@ jobs:
           text = pathlib.Path("backend/user-sync/sync.sh").read_text()
           errors = []
 
-          if "Remove deleted users" not in text:
-              errors.append("missing user removal block")
+          if "stale Linux users" not in text:
+              errors.append("missing stale Linux user removal block")
           if "userdel" not in text:
               errors.append("missing userdel call")
-          if "DELETE FROM guacamole_entity" not in text:
-              errors.append("missing DELETE FROM guacamole_entity")
+          if "psql" in text or "guacamole_entity" in text:
+              errors.append("sync script must not modify the Guacamole database")
+          if "userdel -r" in text:
+              errors.append("sync script must preserve shared home directories")
 
           if errors:
               print(f"[FAIL] sync.sh: {', '.join(errors)}", file=sys.stderr)
               sys.exit(1)
-          print("[OK] sync.sh: user removal logic present")
+          print("[OK] sync.sh manages Linux accounts without Guacamole database access")
           PY
 
       - name: Run live Guacamole tests (cluster required)

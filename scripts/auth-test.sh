@@ -18,8 +18,8 @@ KC_POD=$(kubectl get pod -n auth -l app=keycloak -o jsonpath='{.items[0].metadat
 STATUS=$(kubectl exec -n auth "$KC_POD" -- \
   curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/auth/health/ready || echo 000)
 [ "$STATUS" = "200" ] \
-  && ok "Keycloak health → $STATUS" \
-  || fail "Keycloak health → $STATUS"
+  && ok "Keycloak health: $STATUS" \
+  || fail "Keycloak health: $STATUS"
 
 # Keycloak HPA
 kubectl get hpa keycloak-hpa -n auth &>/dev/null \
@@ -31,8 +31,8 @@ STATUS=$(kubectl exec -n auth "$KC_POD" -- \
   curl -s -o /dev/null -w "%{http_code}" \
   http://localhost:8080/auth/realms/group7/.well-known/openid-configuration || echo 000)
 [ "$STATUS" = "200" ] \
-  && ok "Keycloak OIDC config (group7 realm) → $STATUS" \
-  || fail "Keycloak OIDC config → $STATUS"
+  && ok "Keycloak OIDC config (group7 realm): $STATUS" \
+  || fail "Keycloak OIDC config: $STATUS"
 
 # Keycloak HA: delete one pod, verify service stays up
 KC_POD0=$(kubectl get pod -n auth -l app=keycloak -o jsonpath='{.items[0].metadata.name}')
@@ -66,17 +66,17 @@ RESTARTS=$(kubectl get pod -n auth -l app=user-sync \
 # user-sync can reach Keycloak
 USERSYNC_POD=$(kubectl get pod -n auth -l app=user-sync -o jsonpath='{.items[0].metadata.name}')
 kubectl exec -n auth "$USERSYNC_POD" -- \
-  sh -c "nc -z keycloak-service.auth.svc.cluster.local 8080 2>/dev/null && echo open" \
-  | grep -q "open" \
-  && ok "user-sync → Keycloak:8080 reachable" \
-  || fail "user-sync → Keycloak:8080 not reachable"
+  curl -sf http://keycloak-service.auth.svc.cluster.local:8080/auth/realms/group7/.well-known/openid-configuration \
+  >/dev/null \
+  && ok "user-sync can reach Keycloak" \
+  || fail "user-sync cannot reach Keycloak"
 
-# user-sync can reach PostgreSQL
+# user-sync has only the Kubernetes access required for Linux provisioning
 kubectl exec -n auth "$USERSYNC_POD" -- \
-  sh -c "nc -z postgres-cluster-rw.db.svc.cluster.local 5432 2>/dev/null && echo open" \
-  | grep -q "open" \
-  && ok "user-sync → PostgreSQL:5432 reachable" \
-  || fail "user-sync → PostgreSQL:5432 not reachable"
+  kubectl get pods -n backend -l app=desktop --no-headers \
+  | grep -q . \
+  && ok "user-sync can list desktop pods" \
+  || fail "user-sync cannot list desktop pods"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
