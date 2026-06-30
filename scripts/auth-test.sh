@@ -1,5 +1,4 @@
 #!/bin/bash
-set -e
 PASS=0; FAIL=0
 
 ok()   { echo "  [PASS] $1"; PASS=$((PASS+1)); }
@@ -7,76 +6,85 @@ fail() { echo "  [FAIL] $1"; FAIL=$((FAIL+1)); }
 
 echo "=== Auth Tests (Keycloak + user-sync) ==="
 
-# Keycloak pods running
-KC_PODS=$(kubectl get pods -n auth -l app=keycloak --no-headers | grep -c "Running" || true)
-[ "$KC_PODS" -ge 2 ] \
-  && ok "Keycloak pods running: $KC_PODS (HA)" \
-  || fail "Expected >=2 Keycloak pods, got $KC_PODS"
+READY_KC_PODS=$(kubectl get pods -n auth -l app=keycloak \
+  -o jsonpath='{range .items[*]}{.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null \
+  | grep -c true || true)
+[ "$READY_KC_PODS" -ge 2 ] \
+  && ok "Keycloak ready pods: $READY_KC_PODS (HA)" \
+  || fail "Expected >=2 ready Keycloak pods, got $READY_KC_PODS"
 
-# Keycloak health
-KC_POD=$(kubectl get pod -n auth -l app=keycloak -o jsonpath='{.items[0].metadata.name}')
-STATUS=$(kubectl exec -n auth "$KC_POD" -- \
-  curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/auth/health/ready || echo 000)
-[ "$STATUS" = "200" ] \
-  && ok "Keycloak health: $STATUS" \
-  || fail "Keycloak health: $STATUS"
-
-# Keycloak HPA
 kubectl get hpa keycloak-hpa -n auth &>/dev/null \
   && ok "Keycloak HPA exists" \
   || fail "Keycloak HPA missing"
 
-# OIDC config endpoint (group7 realm)
-STATUS=$(kubectl exec -n auth "$KC_POD" -- \
-  curl -s -o /dev/null -w "%{http_code}" \
-  http://localhost:8080/auth/realms/group7/.well-known/openid-configuration || echo 000)
-[ "$STATUS" = "200" ] \
-  && ok "Keycloak OIDC config (group7 realm): $STATUS" \
-  || fail "Keycloak OIDC config: $STATUS"
+kubectl get svc keycloak-headless -n auth &>/dev/null \
+  && ok "Keycloak headless service exists" \
+  || fail "Keycloak headless service missing"
 
-# Keycloak HA: delete one pod, verify service stays up
-KC_POD0=$(kubectl get pod -n auth -l app=keycloak -o jsonpath='{.items[0].metadata.name}')
-kubectl delete pod -n auth "$KC_POD0" --grace-period=0 &>/dev/null
-sleep 8
-KC_POD1=$(kubectl get pod -n auth -l app=keycloak --field-selector=status.phase=Running \
-  -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
-if [ -n "$KC_POD1" ]; then
-  STATUS=$(kubectl exec -n auth "$KC_POD1" -- \
-    curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/auth/health/ready || echo 000)
-  [ "$STATUS" = "200" ] \
-    && ok "Keycloak HA: service available after pod restart" \
-    || fail "Keycloak HA: service unavailable after pod restart ($STATUS)"
-else
-  fail "Keycloak HA: no running pod found after restart"
-fi
+kubectl get pdb keycloak-pdb -n auth &>/dev/null \
+  && ok "Keycloak PDB exists" \
+  || fail "Keycloak PDB missing"
 
-# user-sync running
+kubectl get ingress keycloak-ingress -n auth &>/dev/null \
+  && ok "Keycloak Ingress exists" \
+  || fail "Keycloak Ingress missing"
+
 USERSYNC=$(kubectl get pods -n auth -l app=user-sync --no-headers | grep -c "Running" || true)
 [ "$USERSYNC" -ge 1 ] \
   && ok "user-sync pod running" \
   || fail "user-sync pod not running"
 
-# user-sync not crash-looping
 RESTARTS=$(kubectl get pod -n auth -l app=user-sync \
   -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}' 2>/dev/null || echo 99)
 [ "$RESTARTS" -lt 5 ] \
   && ok "user-sync restart count: $RESTARTS" \
   || fail "user-sync restart count too high: $RESTARTS (crash loop?)"
 
-# user-sync can reach Keycloak
-USERSYNC_POD=$(kubectl get pod -n auth -l app=user-sync -o jsonpath='{.items[0].metadata.name}')
-kubectl exec -n auth "$USERSYNC_POD" -- \
-  curl -sf http://keycloak-service.auth.svc.cluster.local:8080/auth/realms/group7/.well-known/openid-configuration \
-  >/dev/null \
-  && ok "user-sync can reach Keycloak" \
-  || fail "user-sync cannot reach Keycloak"
+USERSYNC_POD=$(kubectl get pod -n auth -l app=user-sync \
+  -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
 
-# user-sync has only the Kubernetes access required for Linux provisioning
-kubectl exec -n auth "$USERSYNC_POD" -- \
-  kubectl get pods -n backend -l app=desktop --no-headers \
-  | grep -q . \
-  && ok "user-sync can list desktop pods" \
-  || fail "user-sync cannot list desktop pods"
+if [ -z "$USERSYNC_POD" ]; then
+  fail "user-sync pod not found; skipping Keycloak reachability tests"
+else
+  STATUS=$(kubectl exec -n auth "$USERSYNC_POD" -- \
+    curl -s -o /dev/null -w "%{http_code}" --max-time 10 \
+    http://keycloak-service.auth.svc.cluster.local:8080/auth/realms/group7/.well-known/openid-configuration \
+    2>/dev/null || echo 000)
+  [ "$STATUS" = "200" ] \
+    && ok "Keycloak OIDC config reachable (group7 realm): $STATUS" \
+    || fail "Keycloak OIDC config unreachable: $STATUS"
+fi
+
+kubectl auth can-i list pods -n backend \
+  --as=system:serviceaccount:auth:user-sync-sa >/dev/null 2>&1 \
+  && ok "user-sync RBAC: can list backend pods" \
+  || fail "user-sync RBAC: cannot list backend pods"
+
+kubectl auth can-i create pods/exec -n backend \
+  --as=system:serviceaccount:auth:user-sync-sa >/dev/null 2>&1 \
+  && ok "user-sync RBAC: can exec into backend pods" \
+  || fail "user-sync RBAC: cannot exec into backend pods"
+
+if [ "${SKIP_DESTRUCTIVE_TESTS:-false}" != "true" ]; then
+  KC_POD0=$(kubectl get pod -n auth -l app=keycloak -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+  if [ -z "$KC_POD0" ]; then
+    fail "Keycloak HA: no Keycloak pod found to delete"
+  else
+    kubectl delete pod -n auth "$KC_POD0" --grace-period=0 --force >/dev/null 2>&1
+    kubectl rollout status deployment/keycloak-deployment -n auth --timeout=180s >/dev/null 2>&1 \
+      && ok "Keycloak HA: deployment recovered after pod deletion" \
+      || fail "Keycloak HA: deployment did not recover after pod deletion"
+  fi
+
+  READY_AFTER_DELETE=$(kubectl get pods -n auth -l app=keycloak \
+    -o jsonpath='{range .items[*]}{.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null \
+    | grep -c true || true)
+  [ "$READY_AFTER_DELETE" -ge 2 ] \
+    && ok "Keycloak HA: ready pods restored after deletion: $READY_AFTER_DELETE" \
+    || fail "Keycloak HA: expected >=2 ready pods after deletion, got $READY_AFTER_DELETE"
+else
+  echo "  [SKIP] Keycloak HA pod deletion test skipped (SKIP_DESTRUCTIVE_TESTS=true)"
+fi
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
