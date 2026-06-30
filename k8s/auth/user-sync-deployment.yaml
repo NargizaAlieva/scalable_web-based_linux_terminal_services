@@ -5,6 +5,7 @@ metadata:
   namespace: auth
   labels:
     app: user-sync
+    tier: auth
     project: group7
 spec:
   replicas: 1
@@ -15,6 +16,7 @@ spec:
     metadata:
       labels:
         app: user-sync
+        tier: auth
         project: group7
     spec:
       serviceAccountName: user-sync-sa
@@ -33,6 +35,17 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KEYCLOAK_ADMIN_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            exec:
+              command: ["pgrep", "-f", "sync.sh"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 3
           resources:
             requests:
               cpu: "50m"
