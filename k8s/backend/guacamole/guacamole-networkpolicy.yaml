@@ -1,0 +1,99 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: guacamole-netpol
+  namespace: backend
+  labels:
+    app: guacamole
+    tier: backend
+    project: group7
+spec:
+  podSelector:
+    matchLabels:
+      app: guacamole
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              tier: ingress
+      ports:
+        - port: 8080
+          protocol: TCP
+
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: guacd
+      ports:
+        - port: 4822
+          protocol: TCP
+
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              tier: db
+      ports:
+        - port: 5432
+          protocol: TCP
+
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              tier: auth
+      ports:
+        - port: 8080
+          protocol: TCP
+
+    - to: []
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: guacd-netpol
+  namespace: backend
+  labels:
+    app: guacd
+    tier: backend
+    project: group7
+spec:
+  podSelector:
+    matchLabels:
+      app: guacd
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: guacamole
+      ports:
+        - port: 4822
+          protocol: TCP
+
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: desktop
+      ports:
+        - port: 3389
+          protocol: TCP
+
+    - to: []
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
