@@ -30,11 +30,13 @@ The structure includes:
 * guacd-deployment.yaml
 * guacd-service.yaml
 * guacd-hpa.yaml
+* guacd-pdb.yaml
 * guacamole-deployment.yaml
 * guacamole-service.yaml
 * guacamole-hpa.yaml
+* guacamole-pdb.yaml
 * guacamole-db-secret.yaml
-* guacamole-configmap.yaml
+* guacamole-networkpolicy.yaml
 
 This separation allows independent configuration and management of each component.
 
@@ -52,7 +54,7 @@ This aligns the Guacamole layer with the backend infrastructure of the system an
 
 ### 5.1 guacd
 
-The guacd component is deployed using a Kubernetes Deployment.
+The guacd component is deployed using a Kubernetes Deployment with a baseline of 2 replicas, matching the HPA minimum.
 
 It runs as a container responsible for handling remote desktop protocol communication.
 
@@ -60,19 +62,27 @@ A corresponding Service exposes guacd internally on port `4822`.
 
 A HorizontalPodAutoscaler (guacd-hpa) manages automatic scaling between 2 and 5 replicas based on CPU utilization at 70%.
 
+Pod anti-affinity is configured to distribute guacd replicas across different cluster nodes, ensuring no single node failure takes down all guacd instances.
+
+A PodDisruptionBudget (guacd-pdb) ensures at least 1 guacd instance remains available during node maintenance or rolling updates.
+
 Readiness and liveness probes are configured on TCP port 4822 to ensure traffic is only routed to healthy guacd instances and that unresponsive pods are automatically restarted.
 
 ---
 
 ### 5.2 guacamole
 
-The Guacamole web application is deployed as a Kubernetes Deployment.
+The Guacamole web application is deployed as a Kubernetes Deployment with a baseline of 2 replicas, matching the HPA minimum.
 
 It provides the user interface accessible through a browser.
 
-A Service exposes the application internally on port `8080`.
+A Service exposes the application internally on port `8080` with `sessionAffinity: ClientIP` enabled, ensuring that requests from the same user are consistently routed to the same Guacamole replica. The session affinity timeout is set to 10800 seconds (3 hours), covering typical desktop session durations.
 
 A HorizontalPodAutoscaler (guacamole-hpa) manages automatic scaling between 2 and 5 replicas based on CPU utilization at 70%.
+
+Pod anti-affinity is configured to spread Guacamole replicas across different nodes, reducing the risk of simultaneous pod failure.
+
+A PodDisruptionBudget (guacamole-pdb) ensures at least 1 Guacamole instance remains available during disruptions.
 
 Readiness and liveness probes are configured on HTTP path `/guacamole/` to ensure traffic is only routed to fully started pods.
 
@@ -199,11 +209,54 @@ Both Guacamole and guacd are configured for horizontal scaling using HorizontalP
 
 Guacamole scales between 2 and 5 replicas and guacd scales between 2 and 5 replicas, both triggered at 70% average CPU utilization. This ensures that the protocol proxy layer scales in proportion to the web application layer and does not become a bottleneck under load.
 
-Kubernetes Services provide load balancing across all running replicas for both components.
+Both deployments are configured with a baseline replica count of 2, matching the HPA minimum. This ensures that HA is enforced from the very first deployment, not only after the HPA has started managing the workload.
+
+Pod anti-affinity rules on both Guacamole and guacd prevent multiple replicas from being scheduled on the same node. This distributes the workload across worker nodes and ensures that a single node failure does not take down all instances of either component.
+
+Session affinity on the Guacamole service ensures that each user's requests are consistently routed to the same pod. This prevents session interruptions caused by load balancer routing changes during active desktop sessions.
+
+PodDisruptionBudgets on both components protect against simultaneous pod removal during node drains or rolling updates.
 
 Health probes on both deployments ensure that traffic is only routed to ready pods and that unresponsive pods are automatically restarted without manual intervention.
 
 This architecture improves availability and prepares the system for larger workloads and multi-user environments.
+
+---
+
+## 14. Network Security
+
+Traffic between Guacamole layer components is restricted using Kubernetes NetworkPolicies defined in `guacamole-networkpolicy.yaml`.
+
+The Guacamole pod is permitted to:
+
+* receive traffic from the ingress namespace on port 8080
+* send traffic to guacd on port 4822
+* send traffic to PostgreSQL in the db namespace on port 5432
+* send traffic to Keycloak in the auth namespace on port 8080
+* resolve DNS on port 53
+
+The guacd pod is permitted to:
+
+* receive traffic from Guacamole on port 4822
+* send traffic to desktop pods on port 3389
+* resolve DNS on port 53
+
+All other traffic is blocked by default. This limits the blast radius in case of a compromised pod and enforces the principle of least privilege at the network level.
+
+---
+
+## 15. User Lifecycle Management
+
+The user-sync service (`backend/user-sync/sync.sh`) runs continuously and synchronises users between Keycloak and the Guacamole database.
+
+Each sync cycle:
+
+1. Fetches the current user list from Keycloak
+2. Inserts any new users into `guacamole_entity` — the PostgreSQL trigger `auto_grant_on_user_create` automatically creates the Guacamole user record and adds them to the `all-users` group
+3. Creates the corresponding Linux user in all running desktop pods
+4. Compares the Guacamole database user list against Keycloak and removes any users that no longer exist in Keycloak — including their Linux accounts in desktop pods
+
+This ensures that user access is always consistent with the identity provider and that deleted users cannot retain access to desktop sessions.
 
 ---
 
