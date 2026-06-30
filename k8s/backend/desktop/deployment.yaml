@@ -49,13 +49,15 @@ spec:
               command: ["pgrep", "-x", "xrdp-sesman"]
             initialDelaySeconds: 10
             periodSeconds: 5
+            timeoutSeconds: 5
             failureThreshold: 6
           livenessProbe:
             exec:
               command: ["pgrep", "-x", "xrdp-sesman"]
             initialDelaySeconds: 60
             periodSeconds: 10
-            failureThreshold: 3
+            timeoutSeconds: 5
+            failureThreshold: 5
           volumeMounts:
           - name: home
             mountPath: /home

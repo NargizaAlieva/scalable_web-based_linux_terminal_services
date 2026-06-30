@@ -71,6 +71,7 @@ k8s/
   backend/
   auth/
   db/
+  devops/
 
 backend/
   debian/
@@ -95,6 +96,12 @@ docker/
 sql/
   guacamole-initdb.sql
   guacamole-setup.sql
+
+tests/
+  desktop/
+    test-desktop.sh
+  guacamole/
+    test-guacamole.sh
 ```
 
 ## Documentation
@@ -133,6 +140,8 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta setup documentation](docs/zhanetta/setup.md)
 - [Zhanetta structure documentation](docs/zhanetta/structure.md)
 - [Zhanetta testing documentation](docs/zhanetta/testing.md)
+- [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
+- [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
 
 ### Identity, Database and Persistence
 
@@ -221,11 +230,11 @@ docker build -t user-sync:latest backend/user-sync/
 kind load docker-image user-sync:latest --name group7-cluster
 ```
 
-If the `desktop:latest` backend image is used by the current branch, build and load it as well:
+Build and load the desktop backend image as well:
 
 ```bash
-docker build -t desktop:latest backend/desktop
-kind load docker-image desktop:latest --name group7-cluster
+docker build -t desktop:1.0 backend/desktop
+kind load docker-image desktop:1.0 --name group7-cluster
 ```
 
 Expected result:
@@ -239,6 +248,14 @@ Create the OIDC secret for Guacamole:
 ```bash
 kubectl create secret generic guacamole-oidc-secret -n backend \
   --from-literal=OPENID_CLIENT_SECRET= \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Create the desktop backend secret with a real password (`k8s/backend/desktop/desktop-secret.yaml` ships with a placeholder value that must not be used as-is):
+
+```bash
+kubectl create secret generic desktop-secret -n backend \
+  --from-literal=DESKTOP_PASSWORD=<your-password> \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
