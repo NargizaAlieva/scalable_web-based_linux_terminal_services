@@ -4,6 +4,7 @@ metadata:
   name: postgres-cluster
   namespace: db
   labels:
+    app: postgres
     project: group7
     tier: db
 spec:
@@ -42,3 +43,5 @@ spec:
         secretAccessKey:
           name: minio-secret
           key: SECRET_KEY
+      wal:
+        compression: gzip

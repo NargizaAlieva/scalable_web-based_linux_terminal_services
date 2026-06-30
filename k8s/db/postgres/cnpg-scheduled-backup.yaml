@@ -4,10 +4,11 @@ metadata:
   name: postgres-scheduled-backup
   namespace: db
   labels:
+    app: postgres
     project: group7
     tier: db
 spec:
-  schedule: "0 2 * * *"
+  schedule: "0 0 2 * * *"
   cluster:
     name: postgres-cluster
   backupOwnerReference: self
