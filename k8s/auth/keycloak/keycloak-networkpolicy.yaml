@@ -27,6 +27,16 @@ spec:
               kubernetes.io/metadata.name: auth
           podSelector:
             matchLabels:
+              app: user-sync
+      ports:
+        - port: 8080
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: auth
+          podSelector:
+            matchLabels:
               app: keycloak
       ports:
         - port: 7800
