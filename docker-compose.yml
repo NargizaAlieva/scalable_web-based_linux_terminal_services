@@ -76,6 +76,7 @@ services:
       OPENID_ISSUER: http://localhost:8081/realms/group7
       OPENID_REDIRECT_URI: http://localhost:8080/guacamole/
       OPENID_USERNAME_CLAIM_TYPE: preferred_username
+      OPENID_GROUPS_CLAIM_TYPE: groups
       EXTENSION_PRIORITY: openid,postgresql
     depends_on:
       postgres:

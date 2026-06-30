@@ -114,5 +114,8 @@ spec:
             - name: OPENID_USERNAME_CLAIM_TYPE
               value: "preferred_username"
 
+            - name: OPENID_GROUPS_CLAIM_TYPE
+              value: "groups"
+
             - name: EXTENSION_PRIORITY
               value: "openid,postgresql"
