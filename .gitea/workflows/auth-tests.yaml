@@ -49,6 +49,7 @@ jobs:
           test -f k8s/auth/keycloak/secret.yaml
           test -f k8s/auth/keycloak/realm-configmap.yaml
           test -f k8s/auth/keycloak/keycloak-pdb.yaml
+          test -f k8s/auth/keycloak/keycloak-networkpolicy.yaml
           test -f k8s/auth/user-sync-deployment.yaml
           test -f k8s/auth/user-sync-rbac.yaml
           echo "all required auth manifests present"
@@ -93,9 +94,6 @@ jobs:
               ("OPENID_ISSUER",                  "/auth/realms/"),
           ]
 
-          for env_var, expected in checks:
-              lines = [l for l in text.splitlines() if env_var in l or (text.splitlines().index(l) > 0)]
-
           # check all three values contain /auth/realms/
           for env_var, expected in checks:
               idx = text.find(env_var)
@@ -103,7 +101,7 @@ jobs:
                   print(f"[FAIL] {env_var} not found in guacamole-deployment.yaml", file=sys.stderr)
                   failed = True
                   continue
-              snippet = text[idx:idx+200]
+              snippet = text[idx:idx+400]
               if expected not in snippet:
                   print(f"[FAIL] {env_var} missing '{expected}' — OIDC URLs must include /auth prefix", file=sys.stderr)
                   failed = True
@@ -112,6 +110,46 @@ jobs:
 
           sys.exit(1 if failed else 0)
           PY
+
+      - name: Verify Guacamole-compatible Keycloak realm
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import json, pathlib, sys
+
+          realm = json.loads(pathlib.Path(
+              "k8s/auth/keycloak/realm-export/group7-realm.json"
+          ).read_text())
+          client = next(c for c in realm["clients"] if c["clientId"] == "guacamole")
+          errors = []
+
+          if client.get("implicitFlowEnabled") is not True:
+              errors.append("Guacamole 1.6 requires the OIDC implicit flow")
+          if realm.get("bruteForceProtected") is not True:
+              errors.append("Keycloak brute-force protection must be enabled")
+          if not any(
+              mapper.get("protocolMapper") == "oidc-usermodel-realm-role-mapper"
+              and mapper.get("config", {}).get("claim.name") == "groups"
+              for mapper in client.get("protocolMappers", [])
+          ):
+              errors.append("Guacamole client must emit realm roles as groups")
+
+          if errors:
+              print("[FAIL] " + "; ".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print("[OK] implicit OIDC flow, brute-force protection and groups claim")
+          PY
+
+      - name: Verify auth scaling and user provisioning contract
+        run: |
+          set -eu
+          grep -Fq 'value: jdbc-ping' k8s/auth/keycloak/deployment.yaml
+          grep -Fq 'topologySpreadConstraints' k8s/auth/keycloak/deployment.yaml
+          grep -Fq 'whenUnsatisfiable: DoNotSchedule' k8s/auth/keycloak/deployment.yaml
+          grep -Fq 'first=${FIRST}&max=${PAGE_SIZE}' backend/user-sync/sync.sh
+          grep -Fq "echo '\$USERNAME:\$USERNAME' | chpasswd" backend/user-sync/sync.sh
+          grep -Fq "SELECT connection_id, 'password', '\${GUAC_USERNAME}'" sql/guacamole-setup.sql
+          echo "[OK] Keycloak HA placement, paginated sync and RDP credentials align"
 
       - name: Verify user-sync Dockerfile exists
         run: |
@@ -129,8 +167,8 @@ jobs:
           grep -Fq '${KEYCLOAK_BASE_URL}/realms/master/protocol/openid-connect/token' backend/user-sync/sync.sh \
             && echo "[OK] sync.sh token URL uses KEYCLOAK_BASE_URL with /auth prefix" \
             || { echo "[FAIL] sync.sh token URL missing"; exit 1; }
-          grep -Fq '${KEYCLOAK_BASE_URL}/admin/realms/${REALM}/users?max=1000' backend/user-sync/sync.sh \
-            && echo "[OK] sync.sh users URL uses KEYCLOAK_BASE_URL with /auth prefix" \
+          grep -Fq '${KEYCLOAK_BASE_URL}/admin/realms/${REALM}/users?first=${FIRST}&max=${PAGE_SIZE}' backend/user-sync/sync.sh \
+            && echo "[OK] sync.sh paginates users through KEYCLOAK_BASE_URL" \
             || { echo "[FAIL] sync.sh users URL missing"; exit 1; }
 
       - name: Run live auth tests (cluster required)

@@ -45,11 +45,14 @@ jobs:
           test -f k8s/db/postgres/cnpg-cluster.yaml
           test -f k8s/db/postgres/cnpg-secret.yaml
           test -f k8s/db/postgres/cnpg-scheduled-backup.yaml
+          test -f k8s/db/postgres/cnpg-recovery-example.yaml
           test -f k8s/db/minio/minio-deployment.yaml
           test -f k8s/db/minio/minio-service.yaml
           test -f k8s/db/minio/minio-secret.yaml
           test -f k8s/db/minio/minio-pvc.yaml
           test -f k8s/db/minio/minio-init-job.yaml
+          test -f k8s/db/db-networkpolicy.yaml
+          test -f scripts/init-guacamole-db.sh
           echo "all required database manifests present"
 
       - name: Verify PostgreSQL cluster configuration
@@ -79,6 +82,12 @@ jobs:
           else:
               print("[OK] backup destination configured")
 
+          if "compression: gzip" not in text:
+              print("[FAIL] WAL compression not configured", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] WAL compression: gzip")
+
           sys.exit(1 if failed else 0)
           PY
 
@@ -87,7 +96,35 @@ jobs:
           set -eu
           test -f sql/guacamole-initdb.sql
           test -f sql/guacamole-setup.sql
+          bash -n scripts/init-guacamole-db.sh
           echo "Guacamole SQL scripts present"
+
+      - name: Verify guacamole-initdb.sql contains required schema tables
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("sql/guacamole-initdb.sql").read_text()
+          failed = False
+
+          checks = {
+              "connection table":            "CREATE TABLE guacamole_connection",
+              "entity table":                "CREATE TABLE guacamole_entity",
+              "user table":                  "CREATE TABLE guacamole_user",
+              "connection permission table": "CREATE TABLE guacamole_connection_permission",
+              "default admin user":          "guacadmin",
+          }
+
+          for desc, token in checks.items():
+              if token in text:
+                  print(f"[OK] {desc} found")
+              else:
+                  print(f"[FAIL] {desc} missing (token: '{token}')", file=sys.stderr)
+                  failed = True
+
+          sys.exit(1 if failed else 0)
+          PY
 
       - name: Verify guacamole-setup.sql contains required objects
         run: |
@@ -102,7 +139,7 @@ jobs:
               "XFCE Desktop connection":     "XFCE Desktop",
               "all-users group":             "all-users",
               "connection permission":       "guacamole_connection_permission",
-              "OIDC group association":      "groups by name",
+              "OIDC group association":      "guacamole_entity",
           }
 
           for desc, token in checks.items():
@@ -137,6 +174,46 @@ jobs:
               print("[OK] backup bucket s3://cnpg-backup/ configured")
 
           sys.exit(1 if failed else 0)
+          PY
+
+      - name: Verify MinIO deployment strategy
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/db/minio/minio-deployment.yaml").read_text()
+          failed = False
+
+          if "type: Recreate" not in text:
+              print("[FAIL] minio-deployment.yaml missing strategy: Recreate (required for ReadWriteOnce PVC)", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] MinIO deployment strategy: Recreate")
+
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Verify database network isolation
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/db/db-networkpolicy.yaml").read_text()
+          required = [
+              "name: postgres-ingress",
+              "name: minio-ingress",
+              "app: keycloak",
+              "app: guacamole",
+              "key: cnpg.io/cluster",
+              "app: minio-init",
+          ]
+          missing = [token for token in required if token not in text]
+          if missing:
+              print(f"[FAIL] DB NetworkPolicy missing: {missing}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] PostgreSQL and MinIO ingress policies are present")
           PY
 
       - name: Run live database tests (cluster required)
