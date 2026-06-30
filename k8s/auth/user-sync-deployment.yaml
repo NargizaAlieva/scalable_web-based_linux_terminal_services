@@ -35,6 +35,14 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KEYCLOAK_ADMIN_PASSWORD
+            - name: KEYCLOAK_BASE_URL
+              value: "http://keycloak-service.auth.svc.cluster.local:8080/auth"
+            - name: KEYCLOAK_REALM
+              value: "group7"
+            - name: DESKTOP_NAMESPACE
+              value: "backend"
+            - name: DESKTOP_LABEL
+              value: "app=desktop"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
