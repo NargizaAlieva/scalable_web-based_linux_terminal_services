@@ -150,10 +150,12 @@ limits:
 
 ## Health Checks
 
-The deployment includes two health probes on port 3389:
+The deployment includes two exec-based health probes that check whether the `xrdp-sesman` process is running (`pgrep -x xrdp-sesman`):
 
-- `readinessProbe` — ensures traffic is only sent to pods where xrdp is ready
-- `livenessProbe` — automatically restarts the pod if xrdp stops responding
+- `readinessProbe` — ensures traffic is only sent to pods where the session manager is up
+- `livenessProbe` — automatically restarts the pod if `xrdp-sesman` has crashed
+
+A TCP check on port 3389 alone is not enough: `xrdp` can keep the port open even after `xrdp-sesman` has died, which would silently break all new logins without the probes noticing.
 
 ---
 

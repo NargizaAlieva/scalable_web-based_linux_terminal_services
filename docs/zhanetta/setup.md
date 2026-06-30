@@ -23,7 +23,9 @@ xrdp is a service that enables Remote Desktop Protocol (RDP) access to Linux sys
 D-Bus is an inter-process communication system required by XFCE to function correctly. The dbus daemon is started explicitly in the container entrypoint before xrdp, ensuring that XFCE desktop sessions initialize properly.
 
 ### PAM (Pluggable Authentication Modules)
-PAM is the Linux authentication framework used by xrdp to verify users and manage sessions. A custom PAM configuration (`xrdp-sesman`) and a session script (`create-user.sh`) enable automatic Linux user creation at login time, without hardcoding any users in the image.
+PAM is the Linux authentication framework used by xrdp to verify users and manage sessions. A custom PAM configuration (`xrdp-sesman`) includes a session script (`create-user.sh`) intended for automatic Linux user creation.
+
+Note: in PAM, the `auth` phase (`common-auth`, which checks the account against `/etc/passwd`/`/etc/shadow`) always completes before the `session` phase (where `pam_exec` calls `create-user.sh`) begins. This means `create-user.sh` cannot create the Linux account in time for a user's *first* login attempt — authentication fails before the script ever runs. In the Kubernetes deployment, the actual user provisioning is done out-of-band by the `user-sync` component, which creates the Linux account ahead of the user's first RDP login. `create-user.sh` / `xrdp-sesman` are kept as a defensive fallback but are not the primary provisioning mechanism.
 
 ### openssl
 openssl is used inside `create-user.sh` to generate a secure SHA-512 password hash for dynamically created Linux users.
@@ -33,13 +35,13 @@ openssl is used inside `create-user.sh` to generate a secure SHA-512 password ha
 ## Architecture Decisions
 
 ### Dynamic User Provisioning
-Instead of hardcoding Linux users in the Docker image, users are created automatically when they first log in. The PAM session script `create-user.sh` is called by xrdp after successful authentication and creates the Linux account on demand. This allows any Keycloak-authenticated user to receive a personal Linux desktop session without pre-configuration.
+Instead of hardcoding Linux users in the Docker image, user accounts are provisioned without manual intervention. In Kubernetes, this is handled by the `user-sync` component, which creates each Keycloak user's Linux account inside the running desktop pods ahead of their first RDP login. The PAM session script `create-user.sh` (triggered via `xrdp-sesman`) exists as an additional, best-effort path, but — due to PAM's auth-before-session ordering — it cannot reliably create an account in time for a user's first login, so it should not be relied on as the primary provisioning mechanism.
 
 ### Horizontal Scalability
 The desktop backend is deployed with a minimum of 3 Kubernetes replicas across different worker nodes. A Horizontal Pod Autoscaler (HPA) automatically scales between 3 and 5 replicas based on CPU utilization. This directly fulfills the assignment requirement for linear scalability of Layer 4.
 
 ### Health Monitoring
-The deployment includes readiness and liveness probes on TCP port 3389. The readiness probe ensures traffic is only sent to pods where xrdp is fully started. The liveness probe automatically restarts pods where xrdp has crashed.
+The deployment includes readiness and liveness probes that check whether the `xrdp-sesman` process is running (`pgrep -x xrdp-sesman`), rather than only checking that TCP port 3389 is open. A TCP-only check would not detect a crashed `xrdp-sesman`, since `xrdp` can keep the port open even after the session manager has died. The readiness probe ensures traffic is only sent to pods where the session manager is up. The liveness probe automatically restarts pods where it has crashed.
 
 ### Credential Management
 No passwords are hardcoded in the Docker image. The desktop user password is stored in a Kubernetes Secret (`desktop-secret`) and injected into the container at runtime via environment variables.

@@ -45,14 +45,14 @@ spec:
               cpu: "1000m"
               memory: "1Gi"
           readinessProbe:
-            tcpSocket:
-              port: 3389
+            exec:
+              command: ["pgrep", "-x", "xrdp-sesman"]
             initialDelaySeconds: 10
             periodSeconds: 5
             failureThreshold: 6
           livenessProbe:
-            tcpSocket:
-              port: 3389
+            exec:
+              command: ["pgrep", "-x", "xrdp-sesman"]
             initialDelaySeconds: 60
             periodSeconds: 10
             failureThreshold: 3
