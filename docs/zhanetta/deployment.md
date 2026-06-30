@@ -53,8 +53,8 @@ The Deployment ensures that the desktop container is running, while the Service 
 ### Docker image source
 
 - `backend/desktop/Dockerfile` — image definition
-- `backend/desktop/entrypoint.sh` — container startup script (starts dbus and xrdp)
-- `backend/desktop/create-user.sh` — PAM script for dynamic Linux user creation
+- `backend/desktop/entrypoint.sh` — container startup script (starts xrdp-sesman and xrdp; D-Bus is started automatically by `startxfce4`, not by this script)
+- `backend/desktop/create-user.sh` — PAM script intended for dynamic Linux user creation (see "Dynamic User Provisioning" below for its actual limitation)
 - `backend/desktop/xrdp-sesman` — PAM configuration for xrdp session manager
 
 ### Kubernetes manifests
@@ -178,13 +178,15 @@ The deployment includes two exec-based health probes that check whether the `xrd
 
 A TCP check on port 3389 alone is not enough: `xrdp` can keep the port open even after `xrdp-sesman` has died, which would silently break all new logins without the probes noticing.
 
+Both probes set `timeoutSeconds: 5` (instead of the Kubernetes default of 1 second). Under heavy node CPU contention — e.g. right after the HPA scales multiple deployments at once — even a trivial command like `pgrep` can take longer than 1 second to fork/exec, which previously caused false-positive probe failures (`command timed out: "pgrep -x xrdp-sesman" timed out after 1s`) and unnecessary pod restarts even though `xrdp-sesman` was actually healthy. The liveness `failureThreshold` was also raised from 3 to 5 for the same reason, so a couple of slow checks during a load spike don't trigger an unnecessary restart.
+
 ---
 
 ## Dynamic User Provisioning
 
-Users are created automatically at login time via PAM. When a user connects through Guacamole, xrdp calls the PAM session script `create-user.sh`, which creates a Linux account if it does not already exist.
+No users are hardcoded in the image. Linux accounts for Keycloak-authenticated users are provisioned by the `user-sync` component, which creates each user's Linux account inside the running desktop pods ahead of their first RDP login.
 
-This means no users are hardcoded in the image. Any user authenticated through Keycloak will automatically receive a Linux account on first login.
+The PAM session script `create-user.sh` (triggered via `xrdp-sesman`) exists as an additional, best-effort path, but PAM's `auth` phase always completes before the `session` phase where `pam_exec` calls this script — so it cannot reliably create an account in time for a user's *first* login. It should not be relied on as the primary provisioning mechanism (see `setup.md` for details).
 
 ---
 

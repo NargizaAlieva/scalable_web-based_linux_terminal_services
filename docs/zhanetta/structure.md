@@ -35,8 +35,8 @@ The custom Docker image is built from `backend/desktop/Dockerfile` and includes:
 
 Supporting files:
 
-- `backend/desktop/entrypoint.sh` — starts dbus and xrdp at container startup
-- `backend/desktop/create-user.sh` — PAM session script that creates Linux users dynamically
+- `backend/desktop/entrypoint.sh` — starts xrdp-sesman and xrdp at container startup (D-Bus is started automatically by `startxfce4` when the XFCE session launches, not by this script)
+- `backend/desktop/create-user.sh` — PAM session script intended for dynamic Linux user creation; in practice it cannot create an account in time for a user's first login (see `setup.md`), so the `user-sync` component is the actual provisioning mechanism
 - `backend/desktop/xrdp-sesman` — PAM configuration for the xrdp session manager
 
 ### Kubernetes Deployment
@@ -45,9 +45,11 @@ The Deployment manages the lifecycle of desktop pods with:
 
 - minimum 3 replicas always running
 - pods distributed across different worker nodes
-- readiness and liveness probes on port 3389
+- readiness and liveness probes that check the `xrdp-sesman` process (`pgrep -x xrdp-sesman`), not just whether port 3389 is open
 - CPU and memory resource limits per container
 - credentials injected from Kubernetes Secret
+- `/home` mounted from a ReadWriteMany PVC (`desktop-home-pvc`) backed by an in-cluster NFS server, so user data survives pod restarts and is shared across nodes
+- a PodDisruptionBudget (`desktop-pdb`) to keep sessions available during voluntary disruptions
 
 ### Kubernetes Service
 
@@ -59,7 +61,7 @@ The HPA automatically scales the number of desktop pods between 3 and 5 based on
 
 ### Kubernetes Secret
 
-The Secret `desktop-secret` stores the desktop user password and injects it into containers at runtime via environment variables. No credentials are hardcoded in the image.
+The Secret `desktop-secret` stores the fallback `desktopuser` password and injects it into containers at runtime via environment variables. No credentials are hardcoded in the image. The committed manifest ships with a placeholder value (`CHANGE_ME_BEFORE_DEPLOY`) that must be overwritten with a real password before deploying — see `deployment.md`.
 
 ---
 
@@ -80,6 +82,12 @@ The Secret `desktop-secret` stores the desktop user password and injects it into
 `k8s/backend/desktop/desktop-hpa.yaml`  — HPA (min 3, max 5 replicas)
 
 `k8s/backend/desktop/desktop-secret.yaml` — Secret for desktop credentials
+
+`k8s/backend/desktop/desktop-pdb.yaml`  — PodDisruptionBudget (minAvailable: 2)
+
+`k8s/backend/desktop/nfs-server.yaml`   — in-cluster NFS server backing the `nfs` StorageClass
+
+`k8s/backend/desktop/user-home-pvc.yaml` — `desktop-home-pvc`, the ReadWriteMany PVC mounted at `/home`
 
 All resources are deployed into the `backend` namespace.
 
