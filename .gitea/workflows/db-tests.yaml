@@ -52,7 +52,7 @@ jobs:
           test -f k8s/db/minio/minio-pvc.yaml
           test -f k8s/db/minio/minio-init-job.yaml
           test -f k8s/db/db-networkpolicy.yaml
-          test -f scripts/init-guacamole-db.sh
+          test -f scripts/setup/init-guacamole-db.sh
           echo "all required database manifests present"
 
       - name: Verify PostgreSQL cluster configuration
@@ -96,7 +96,7 @@ jobs:
           set -eu
           test -f sql/guacamole-initdb.sql
           test -f sql/guacamole-setup.sql
-          bash -n scripts/init-guacamole-db.sh
+          bash -n scripts/setup/init-guacamole-db.sh
           echo "Guacamole SQL scripts present"
 
       - name: Verify guacamole-initdb.sql contains required schema tables

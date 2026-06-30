@@ -1,0 +1,42 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-recovery
+  namespace: db
+  labels:
+    app: postgres-recovery
+    tier: db
+    project: group7
+spec:
+  instances: 3
+
+  superuserSecret:
+    name: postgres-superuser-secret
+
+  bootstrap:
+    recovery:
+      source: postgres-backup
+
+  externalClusters:
+    - name: postgres-backup
+      barmanObjectStore:
+        destinationPath: s3://cnpg-backup/
+        endpointURL: http://minio-service.db.svc.cluster.local:9000
+        serverName: postgres-cluster
+        s3Credentials:
+          accessKeyId:
+            name: minio-secret
+            key: ACCESS_KEY
+          secretAccessKey:
+            name: minio-secret
+            key: SECRET_KEY
+        wal:
+          maxParallel: 4
+
+  storage:
+    size: 1Gi
+
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: "128MB"
