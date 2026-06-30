@@ -17,6 +17,12 @@ jobs:
           bash -n tests/guacamole/test-guacamole.sh
           echo "test-guacamole.sh syntax OK"
 
+      - name: Validate sync script syntax
+        run: |
+          set -eu
+          sh -n backend/user-sync/sync.sh
+          echo "sync.sh syntax OK"
+
       - name: Validate Guacamole Kubernetes manifests
         run: |
           set -eu
@@ -46,6 +52,7 @@ jobs:
           test -f k8s/backend/guacamole/guacamole-service.yaml
           test -f k8s/backend/guacamole/guacamole-hpa.yaml
           test -f k8s/backend/guacamole/guacamole-db-secret.yaml
+          test -f k8s/backend/guacamole/guacamole-networkpolicy.yaml
           test -f k8s/backend/guacamole/guacd-deployment.yaml
           test -f k8s/backend/guacamole/guacd-service.yaml
           test -f k8s/backend/guacamole/guacd-hpa.yaml
@@ -76,6 +83,103 @@ jobs:
           ok &= check_hpa("k8s/backend/guacamole/guacamole-hpa.yaml", 2, 5, 70)
           ok &= check_hpa("k8s/backend/guacamole/guacd-hpa.yaml",      2, 5, 70)
           sys.exit(0 if ok else 1)
+          PY
+
+      - name: Verify baseline replicas match HPA minimum
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          def check_replicas(path, expected):
+              text = pathlib.Path(path).read_text()
+              if f"replicas: {expected}" not in text:
+                  print(f"[FAIL] {path}: replicas should be {expected}", file=sys.stderr)
+                  return False
+              print(f"[OK] {path}: replicas={expected}")
+              return True
+
+          ok = True
+          ok &= check_replicas("k8s/backend/guacamole/guacamole-deployment.yaml", 2)
+          ok &= check_replicas("k8s/backend/guacamole/guacd-deployment.yaml", 2)
+          sys.exit(0 if ok else 1)
+          PY
+
+      - name: Verify anti-affinity is configured on both deployments
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          def check_antiaffinity(path, label):
+              text = pathlib.Path(path).read_text()
+              errors = []
+              if "podAntiAffinity" not in text:
+                  errors.append("missing podAntiAffinity")
+              if f"app: {label}" not in text:
+                  errors.append(f"missing label app: {label}")
+              if "kubernetes.io/hostname" not in text:
+                  errors.append("missing topologyKey kubernetes.io/hostname")
+              if errors:
+                  print(f"[FAIL] {path}: {', '.join(errors)}", file=sys.stderr)
+                  return False
+              print(f"[OK] {path}: podAntiAffinity present")
+              return True
+
+          ok = True
+          ok &= check_antiaffinity("k8s/backend/guacamole/guacamole-deployment.yaml", "guacamole")
+          ok &= check_antiaffinity("k8s/backend/guacamole/guacd-deployment.yaml", "guacd")
+          sys.exit(0 if ok else 1)
+          PY
+
+      - name: Verify NetworkPolicy restricts Guacamole and guacd traffic
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("k8s/backend/guacamole/guacamole-networkpolicy.yaml").read_text()
+          errors = []
+
+          if "guacamole-netpol" not in text:
+              errors.append("missing guacamole-netpol")
+          if "guacd-netpol" not in text:
+              errors.append("missing guacd-netpol")
+          if "port: 4822" not in text:
+              errors.append("missing guacd port 4822")
+          if "port: 5432" not in text:
+              errors.append("missing PostgreSQL port 5432")
+          if "port: 3389" not in text:
+              errors.append("missing desktop RDP port 3389")
+          if "port: 53" not in text:
+              errors.append("missing DNS port 53")
+
+          if errors:
+              print(f"[FAIL] guacamole-networkpolicy.yaml: {', '.join(errors)}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] guacamole-networkpolicy.yaml: all required ports and policies present")
+          PY
+
+      - name: Verify sync script handles user removal
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib, sys
+
+          text = pathlib.Path("backend/user-sync/sync.sh").read_text()
+          errors = []
+
+          if "Remove deleted users" not in text:
+              errors.append("missing user removal block")
+          if "userdel" not in text:
+              errors.append("missing userdel call")
+          if "DELETE FROM guacamole_entity" not in text:
+              errors.append("missing DELETE FROM guacamole_entity")
+
+          if errors:
+              print(f"[FAIL] sync.sh: {', '.join(errors)}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] sync.sh: user removal logic present")
           PY
 
       - name: Run live Guacamole tests (cluster required)
