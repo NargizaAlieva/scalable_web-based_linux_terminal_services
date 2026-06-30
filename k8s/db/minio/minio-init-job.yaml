@@ -5,20 +5,28 @@ metadata:
   namespace: db
   labels:
     app: minio
+    tier: db
     project: group7
 spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 300
   template:
     spec:
       restartPolicy: OnFailure
       containers:
         - name: mc
-          image: minio/mc:latest
+          image: minio/mc:RELEASE.2024-10-02T08-27-28Z
           command:
             - /bin/sh
             - -c
             - |
-              mc alias set local http://minio-service.db.svc.cluster.local:9000 \
-                "$ACCESS_KEY" "$SECRET_KEY"
+              set -eu
+
+              until mc alias set local http://minio-service.db.svc.cluster.local:9000 "$ACCESS_KEY" "$SECRET_KEY"; do
+                echo "Waiting for MinIO..."
+                sleep 5
+              done
+
               mc mb --ignore-existing local/cnpg-backup
               echo "Bucket cnpg-backup ready."
           env:

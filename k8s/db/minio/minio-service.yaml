@@ -5,10 +5,16 @@ metadata:
   namespace: db
   labels:
     app: minio
+    tier: db
     project: group7
 spec:
   selector:
     app: minio
+  type: ClusterIP
   ports:
-    - port: 9000
+    - name: api
+      port: 9000
       targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001

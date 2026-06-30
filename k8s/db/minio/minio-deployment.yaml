@@ -5,9 +5,12 @@ metadata:
   namespace: db
   labels:
     app: minio
+    tier: db
     project: group7
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: minio
@@ -15,14 +18,17 @@ spec:
     metadata:
       labels:
         app: minio
+        tier: db
         project: group7
     spec:
       containers:
         - name: minio
-          image: minio/minio:latest
+          image: minio/minio:RELEASE.2024-10-02T17-50-41Z
           args:
             - server
             - /data
+            - --console-address
+            - ":9001"
           env:
             - name: MINIO_ROOT_USER
               valueFrom:
@@ -35,7 +41,27 @@ spec:
                   name: minio-secret
                   key: SECRET_KEY
           ports:
-            - containerPort: 9000
+            - name: api
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            failureThreshold: 3
+
           volumeMounts:
             - name: data
               mountPath: /data
