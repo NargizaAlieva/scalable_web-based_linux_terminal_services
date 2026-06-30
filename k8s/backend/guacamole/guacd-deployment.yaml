@@ -19,6 +19,16 @@ spec:
         tier: backend
         project: group7
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: guacd
+                topologyKey: kubernetes.io/hostname
+
       containers:
         - name: guacd
           image: guacamole/guacd:1.6.0
