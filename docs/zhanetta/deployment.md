@@ -101,6 +101,16 @@ Expected result: `STATUS` is `Bound`.
 
 ### Step 4 — Apply the Secret
 
+`desktop-secret.yaml` ships with a placeholder value. Replace it before applying, e.g.:
+
+```bash
+kubectl create secret generic desktop-secret -n backend \
+  --from-literal=DESKTOP_PASSWORD=<your-password> \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Or apply the file as-is for local/throwaway clusters:
+
 ```bash
 kubectl apply -f k8s/backend/desktop/desktop-secret.yaml
 ```

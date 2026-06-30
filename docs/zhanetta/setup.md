@@ -44,7 +44,9 @@ The desktop backend is deployed with a minimum of 3 Kubernetes replicas across d
 The deployment includes readiness and liveness probes that check whether the `xrdp-sesman` process is running (`pgrep -x xrdp-sesman`), rather than only checking that TCP port 3389 is open. A TCP-only check would not detect a crashed `xrdp-sesman`, since `xrdp` can keep the port open even after the session manager has died. The readiness probe ensures traffic is only sent to pods where the session manager is up. The liveness probe automatically restarts pods where it has crashed.
 
 ### Credential Management
-No passwords are hardcoded in the Docker image. The desktop user password is stored in a Kubernetes Secret (`desktop-secret`) and injected into the container at runtime via environment variables.
+No passwords are hardcoded in the Docker image. The fallback `desktopuser` account's password is stored in a Kubernetes Secret (`desktop-secret`) and injected into the container at runtime via environment variables; the manifest ships with a placeholder value that must be overwritten before a real deployment.
+
+Note: this only covers the fallback account created by `entrypoint.sh`. Linux accounts for OIDC-authenticated users are created by the `user-sync` component (outside this layer), which currently sets each user's Linux password equal to their username. That is a known weakness of the overall login flow, not something this layer can fix on its own.
 
 ---
 
