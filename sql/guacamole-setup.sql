@@ -41,8 +41,10 @@ SELECT connection_id, 'max-connections-per-user', '1'
 FROM guacamole_connection WHERE connection_name = 'XFCE Desktop'
     ON CONFLICT DO NOTHING;
 
--- Create "all-users" group and grant it READ access to the desktop.
--- New users are added to this group automatically by the trigger below.
+-- Create the database-side "all-users" group and grant it READ access to the
+-- desktop. Keycloak includes the same group name in the OIDC "groups" claim.
+-- Guacamole's PostgreSQL extension associates external groups with database
+-- groups by name, so no per-user database provisioning is required.
 INSERT INTO guacamole_entity (name, type)
 VALUES ('all-users', 'USER_GROUP')
     ON CONFLICT DO NOTHING;
@@ -59,32 +61,7 @@ WHERE g.name = 'all-users' AND g.type = 'USER_GROUP'
   AND c.connection_name = 'XFCE Desktop'
     ON CONFLICT DO NOTHING;
 
--- Trigger: fires when the CronJob inserts a new user into guacamole_entity.
--- Creates the required guacamole_user record and adds the user to all-users group.
--- Password hash is a dummy value -- users authenticate via Keycloak, not Guacamole.
-CREATE OR REPLACE FUNCTION auto_provision_oidc_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.type = 'USER' THEN
-    INSERT INTO guacamole_user (entity_id, password_hash, password_salt, password_date)
-    VALUES (
-      NEW.entity_id,
-      decode('CA458A7D494E3BE824F5E1E175A1556C0F8EEF2C2D7DF3633BEC4A29C4411960', 'hex'),
-      decode('FE24ADC5E11E2B25288D1704ABE67A79E342ECC26064CE69C5B3177795A82264', 'hex'),
-      NOW()
-    )
-    ON CONFLICT DO NOTHING;
-
-INSERT INTO guacamole_user_group_member (user_group_id, member_entity_id)
-SELECT g.user_group_id, NEW.entity_id
-FROM guacamole_user_group g
-         JOIN guacamole_entity ge ON g.entity_id = ge.entity_id AND ge.name = 'all-users'
-    ON CONFLICT DO NOTHING;
-END IF;
-RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE TRIGGER auto_grant_on_user_create
-  AFTER INSERT ON guacamole_entity
-  FOR EACH ROW EXECUTE FUNCTION auto_provision_oidc_user();
+-- Remove the legacy per-user provisioning hook when upgrading an existing
+-- database. OIDC group association replaces this trigger.
+DROP TRIGGER IF EXISTS auto_grant_on_user_create ON guacamole_entity;
+DROP FUNCTION IF EXISTS auto_provision_oidc_user();
