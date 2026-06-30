@@ -33,11 +33,6 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KEYCLOAK_ADMIN_PASSWORD
-            - name: PG_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: guacamole-db-secret
-                  key: POSTGRESQL_PASSWORD
           resources:
             requests:
               cpu: "50m"

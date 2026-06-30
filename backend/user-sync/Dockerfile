@@ -5,7 +5,6 @@ RUN apt-get update \
     curl \
     ca-certificates \
     jq \
-    postgresql-client \
     bash \
     && rm -rf /var/lib/apt/lists/*
 

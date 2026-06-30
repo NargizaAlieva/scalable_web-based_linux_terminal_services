@@ -1,6 +1,6 @@
 #!/bin/sh
 
-echo "[sync] Starting user sync loop..."
+echo "[sync] Starting Linux user sync loop..."
 
 while true; do
   echo "[sync] Fetching Keycloak token..."
@@ -40,29 +40,15 @@ while true; do
     continue
   fi
 
-  # ── Add new users ────────────────────────────────────────────────────────────
-
+  # Guacamole authorization comes directly from the Keycloak "groups" claim.
+  # This service only manages Linux accounts in the desktop pods.
   for USERNAME in $KEYCLOAK_USERS; do
     case "$USERNAME" in
-      *[!a-zA-Z0-9._-]*)
-        echo "[sync] Skipping invalid username: $USERNAME"
+      ""|[!a-zA-Z_]*|*[!a-zA-Z0-9_-]*)
+        echo "[sync] Skipping invalid Linux username: $USERNAME"
         continue
         ;;
     esac
-
-    echo "[sync] Processing user: $USERNAME"
-
-    if ! PGPASSWORD="${PG_PASSWORD}" psql \
-      -h postgres-cluster-rw.db.svc.cluster.local \
-      -U postgres_user \
-      -d guacamole_db \
-      -c "INSERT INTO guacamole_entity (name, type)
-          VALUES ('${USERNAME}', 'USER')
-          ON CONFLICT (name, type) DO NOTHING;" \
-      -q; then
-      echo "[sync] ERROR: Failed to sync Guacamole user: $USERNAME"
-      continue
-    fi
 
     for POD in $DESKTOP_PODS; do
       echo "[sync] Ensuring Linux user '$USERNAME' exists in pod '$POD'..."
@@ -75,50 +61,32 @@ while true; do
         fi
       " || echo "[sync] WARNING: Failed to create user '$USERNAME' in pod '$POD'"
     done
-
-    echo "[sync] Processed: $USERNAME"
   done
 
-  # ── Remove deleted users ─────────────────────────────────────────────────────
+  # Remove stale accounts without deleting the shared NFS home directory.
+  # Guacamole access itself is revoked immediately through the OIDC role.
+  echo "[sync] Checking for stale Linux users..."
 
-  echo "[sync] Checking for users to remove..."
+  for POD in $DESKTOP_PODS; do
+    LOCAL_USERS=$(kubectl exec -n backend "$POD" -- \
+      awk -F: '$3 >= 1000 && $1 != "desktopuser" && $1 != "nobody" {print $1}' \
+      /etc/passwd 2>/dev/null || true)
 
-  DB_USERS=$(PGPASSWORD="${PG_PASSWORD}" psql \
-    -h postgres-cluster-rw.db.svc.cluster.local \
-    -U postgres_user \
-    -d guacamole_db \
-    -tAc "SELECT name FROM guacamole_entity WHERE type='USER';" 2>/dev/null)
+    for LOCAL_USER in $LOCAL_USERS; do
+      FOUND=0
+      for KC_USER in $KEYCLOAK_USERS; do
+        if [ "$LOCAL_USER" = "$KC_USER" ]; then
+          FOUND=1
+          break
+        fi
+      done
 
-  for DB_USER in $DB_USERS; do
-    FOUND=0
-    for KC_USER in $KEYCLOAK_USERS; do
-      if [ "$DB_USER" = "$KC_USER" ]; then
-        FOUND=1
-        break
+      if [ "$FOUND" = "0" ]; then
+        echo "[sync] Removing stale Linux user '$LOCAL_USER' from pod '$POD'..."
+        kubectl exec -n backend "$POD" -- userdel "$LOCAL_USER" \
+          || echo "[sync] WARNING: Failed to remove user '$LOCAL_USER' from pod '$POD'"
       fi
     done
-
-    if [ "$FOUND" = "0" ]; then
-      echo "[sync] Removing deleted user: $DB_USER"
-
-      PGPASSWORD="${PG_PASSWORD}" psql \
-        -h postgres-cluster-rw.db.svc.cluster.local \
-        -U postgres_user \
-        -d guacamole_db \
-        -c "DELETE FROM guacamole_entity WHERE name='${DB_USER}' AND type='USER';" \
-        -q || echo "[sync] ERROR: Failed to remove Guacamole user: $DB_USER"
-
-      for POD in $DESKTOP_PODS; do
-        echo "[sync] Removing Linux user '$DB_USER' from pod '$POD'..."
-
-        kubectl exec -n backend "$POD" -- bash -c "
-          if id '$DB_USER' &>/dev/null; then
-            userdel -r '$DB_USER' 2>/dev/null || userdel '$DB_USER'
-            echo '[sync] Removed Linux user $DB_USER'
-          fi
-        " || echo "[sync] WARNING: Failed to remove user '$DB_USER' from pod '$POD'"
-      done
-    fi
   done
 
   echo "[sync] Cycle done, sleeping 30s..."
