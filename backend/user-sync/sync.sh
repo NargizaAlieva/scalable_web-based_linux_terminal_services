@@ -18,12 +18,12 @@ while true; do
     continue
   fi
 
-  USERS=$(curl -sf \
+  KEYCLOAK_USERS=$(curl -sf \
     "http://keycloak-service.auth.svc.cluster.local:8080/auth/admin/realms/group7/users?max=1000" \
     -H "Authorization: Bearer ${TOKEN}" | jq -r '.[].username')
 
-  if [ -z "$USERS" ]; then
-    echo "[sync] No users found, retrying in 30s..."
+  if [ -z "$KEYCLOAK_USERS" ]; then
+    echo "[sync] No users found in Keycloak, retrying in 30s..."
     sleep 30
     continue
   fi
@@ -40,7 +40,9 @@ while true; do
     continue
   fi
 
-  for USERNAME in $USERS; do
+  # ── Add new users ────────────────────────────────────────────────────────────
+
+  for USERNAME in $KEYCLOAK_USERS; do
     case "$USERNAME" in
       *[!a-zA-Z0-9._-]*)
         echo "[sync] Skipping invalid username: $USERNAME"
@@ -75,6 +77,48 @@ while true; do
     done
 
     echo "[sync] Processed: $USERNAME"
+  done
+
+  # ── Remove deleted users ─────────────────────────────────────────────────────
+
+  echo "[sync] Checking for users to remove..."
+
+  DB_USERS=$(PGPASSWORD="${PG_PASSWORD}" psql \
+    -h postgres-cluster-rw.db.svc.cluster.local \
+    -U postgres_user \
+    -d guacamole_db \
+    -tAc "SELECT name FROM guacamole_entity WHERE type='USER';" 2>/dev/null)
+
+  for DB_USER in $DB_USERS; do
+    FOUND=0
+    for KC_USER in $KEYCLOAK_USERS; do
+      if [ "$DB_USER" = "$KC_USER" ]; then
+        FOUND=1
+        break
+      fi
+    done
+
+    if [ "$FOUND" = "0" ]; then
+      echo "[sync] Removing deleted user: $DB_USER"
+
+      PGPASSWORD="${PG_PASSWORD}" psql \
+        -h postgres-cluster-rw.db.svc.cluster.local \
+        -U postgres_user \
+        -d guacamole_db \
+        -c "DELETE FROM guacamole_entity WHERE name='${DB_USER}' AND type='USER';" \
+        -q || echo "[sync] ERROR: Failed to remove Guacamole user: $DB_USER"
+
+      for POD in $DESKTOP_PODS; do
+        echo "[sync] Removing Linux user '$DB_USER' from pod '$POD'..."
+
+        kubectl exec -n backend "$POD" -- bash -c "
+          if id '$DB_USER' &>/dev/null; then
+            userdel -r '$DB_USER' 2>/dev/null || userdel '$DB_USER'
+            echo '[sync] Removed Linux user $DB_USER'
+          fi
+        " || echo "[sync] WARNING: Failed to remove user '$DB_USER' from pod '$POD'"
+      done
+    fi
   done
 
   echo "[sync] Cycle done, sleeping 30s..."
