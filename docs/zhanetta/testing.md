@@ -12,7 +12,7 @@ The goal is to verify that the Docker image builds successfully and that the des
 
 Command:
 ```bash
-docker build -t desktop:latest backend/desktop/
+docker build -t desktop:1.0 backend/desktop/
 ```
 
 Result:
@@ -81,7 +81,7 @@ The desktop backend is prepared for further integration with the Guacamole layer
 
 Command:
 ```bash
-docker run -d --name desktop-test -p 3389:3389 desktop:latest
+docker run -d --name desktop-test -p 3389:3389 desktop:1.0
 ```
 
 Result:

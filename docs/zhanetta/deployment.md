@@ -14,6 +14,8 @@ The desktop backend provides containerized Linux desktop environments (Debian 13
 The desktop backend consists of:
 
 - Custom Docker image (Debian 13 + XFCE + xrdp)
+- NFS provisioner (backs the `nfs` StorageClass used for `/home` persistence)
+- PersistentVolumeClaim (`desktop-home-pvc`, ReadWriteMany, mounted at `/home`)
 - Kubernetes Deployment (3 replicas minimum)
 - Kubernetes Service (ClusterIP on port 3389)
 - Horizontal Pod Autoscaler (HPA)
@@ -57,6 +59,8 @@ The Deployment ensures that the desktop container is running, while the Service 
 
 ### Kubernetes manifests
 
+- `k8s/backend/desktop/nfs-server.yaml` — NFS provisioner Deployment/Service/RBAC and the `nfs` StorageClass
+- `k8s/backend/desktop/user-home-pvc.yaml` — `desktop-home-pvc` (ReadWriteMany, backed by the `nfs` StorageClass)
 - `k8s/backend/desktop/deployment.yaml` — Deployment with 3 replicas, health probes, resource limits
 - `k8s/backend/desktop/service.yaml` — ClusterIP Service on port 3389
 - `k8s/backend/desktop/desktop-hpa.yaml` — HPA (min 3, max 5 replicas)
@@ -69,35 +73,52 @@ The Deployment ensures that the desktop container is running, while the Service 
 ### Step 1 — Build the Docker image
 
 ```bash
-docker build -t desktop:latest backend/desktop/
+docker build -t desktop:1.0 backend/desktop/
 ```
 
 ### Step 2 — Load the image into the kind cluster
 
 ```bash
-kind load docker-image desktop:latest --name group7-cluster
+kind load docker-image desktop:1.0 --name group7-cluster
 ```
 
-### Step 3 — Apply the Secret
+### Step 3 — Apply the NFS provisioner and the PVC
+
+The Deployment mounts `/home` from `desktop-home-pvc`, which is backed by the `nfs` StorageClass. Both must exist before the Deployment is applied, otherwise the desktop pods stay in `Pending`.
+
+```bash
+kubectl apply -f k8s/backend/desktop/nfs-server.yaml
+kubectl apply -f k8s/backend/desktop/user-home-pvc.yaml
+```
+
+Wait until the PVC is bound:
+
+```bash
+kubectl get pvc desktop-home-pvc -n backend
+```
+
+Expected result: `STATUS` is `Bound`.
+
+### Step 4 — Apply the Secret
 
 ```bash
 kubectl apply -f k8s/backend/desktop/desktop-secret.yaml
 ```
 
-### Step 4 — Apply the Deployment and Service
+### Step 5 — Apply the Deployment and Service
 
 ```bash
 kubectl apply -f k8s/backend/desktop/deployment.yaml
 kubectl apply -f k8s/backend/desktop/service.yaml
 ```
 
-### Step 5 — Apply the HPA
+### Step 6 — Apply the HPA
 
 ```bash
 kubectl apply -f k8s/backend/desktop/desktop-hpa.yaml
 ```
 
-### Step 6 — Verify deployment
+### Step 7 — Verify deployment
 
 ```bash
 kubectl get pods -n backend -l app=desktop -o wide
