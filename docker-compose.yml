@@ -9,8 +9,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/dev/postgres-init:/docker-entrypoint-initdb.d:ro
-      - ./sql/guacamole-initdb.sql:/docker-entrypoint-initdb.d/guacamole-initdb.sql:ro
-      - ./sql/guacamole-setup.sql:/docker-entrypoint-initdb.d/guacamole-setup.sql:ro
+      - ./sql:/docker-entrypoint-initdb.d/sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres_user -d postgres_db"]
       interval: 10s
@@ -20,7 +19,7 @@ services:
       - group7-dev
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    image: quay.io/keycloak/keycloak:26.6.3
     container_name: group7-keycloak
     command: ["start-dev", "--import-realm"]
     environment:
@@ -31,6 +30,7 @@ services:
       KC_DB_URL_DATABASE: postgres_db
       KC_DB_USERNAME: postgres_user
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres}
+      GUACAMOLE_OIDC_CLIENT_SECRET: ${GUACAMOLE_OIDC_CLIENT_SECRET:-replace-with-keycloak-guacamole-client-secret}
     volumes:
       - ./k8s/auth/keycloak/realm-export/group7-realm.json:/opt/keycloak/data/import/group7-realm.json:ro
     depends_on:
@@ -52,6 +52,8 @@ services:
       context: ./backend/desktop
     image: desktop:latest
     container_name: group7-desktop
+    environment:
+      DESKTOP_USERS: testuser:testuser,guacadmin:guacadmin
     ports:
       - "3389:3389"
     networks:
@@ -66,7 +68,7 @@ services:
       POSTGRESQL_HOSTNAME: postgres
       POSTGRESQL_PORT: "5432"
       POSTGRESQL_DATABASE: guacamole_db
-      POSTGRESQL_USER: postgres_user
+      POSTGRESQL_USERNAME: postgres_user
       POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres}
       OPENID_ENABLED: "true"
       OPENID_CLIENT_ID: guacamole
