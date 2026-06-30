@@ -547,3 +547,137 @@ The scaling validation confirms that:
 * Kubernetes recreates failed pods automatically within seconds
 * active sessions are not interrupted by pod failures in the Guacamole layer
 * the Guacamole layer is prepared for increased load through automatic CPU-based scaling
+
+---
+
+# Week 8 – Security, Session Stability and User Lifecycle
+
+## Objective
+
+Harden the Guacamole layer with network-level traffic restrictions, enforce HA from initial deployment, and complete the user lifecycle with automatic removal of deleted users.
+
+---
+
+## 8.1 NetworkPolicy Validation
+
+NetworkPolicies were applied to restrict traffic between Guacamole layer components.
+
+### Verify policies exist
+
+```bash
+kubectl get networkpolicy -n backend
+```
+
+Expected result: `guacamole-netpol` and `guacd-netpol` are listed.
+
+### Verify guacamole egress to guacd
+
+```bash
+GUAC_POD=$(kubectl get pod -n backend -l app=guacamole \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n backend "$GUAC_POD" -- \
+  sh -c "nc -z guacd 4822 2>/dev/null && echo open"
+```
+
+Expected result: `open`
+
+### Verify guacd egress to desktop
+
+```bash
+GUACD_POD=$(kubectl get pod -n backend -l app=guacd \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n backend "$GUACD_POD" -- \
+  sh -c "nc -z desktop-service 3389 2>/dev/null && echo open"
+```
+
+Expected result: `open`
+
+### Verify blocked traffic (guacd should not reach PostgreSQL)
+
+```bash
+kubectl exec -n backend "$GUACD_POD" -- \
+  sh -c "nc -z -w2 postgres-cluster-rw.db.svc.cluster.local 5432 2>/dev/null && echo open || echo blocked"
+```
+
+Expected result: `blocked`
+
+---
+
+## 8.2 Baseline Replicas Validation
+
+Both deployments now define `replicas: 2` explicitly, ensuring HA is enforced from initial deployment before HPA takes over.
+
+```bash
+kubectl get deployment guacamole-deployment -n backend \
+  -o jsonpath='{.spec.replicas}'
+
+kubectl get deployment guacd-deployment -n backend \
+  -o jsonpath='{.spec.replicas}'
+```
+
+Expected result: `2` for both.
+
+---
+
+## 8.3 Session Affinity Validation
+
+Session affinity on the Guacamole service ensures users are consistently routed to the same pod.
+
+```bash
+kubectl get service guacamole-service -n backend \
+  -o jsonpath='{.spec.sessionAffinity}'
+```
+
+Expected result: `ClientIP`
+
+```bash
+kubectl get service guacamole-service -n backend \
+  -o jsonpath='{.spec.sessionAffinityConfig.clientIP.timeoutSeconds}'
+```
+
+Expected result: `10800`
+
+---
+
+## 8.4 User Removal Validation
+
+The user-sync service now removes users from Guacamole and desktop pods when they are deleted from Keycloak.
+
+### Verify a user is removed from Guacamole DB after Keycloak deletion
+
+```bash
+PGPOD=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n db "$PGPOD" -- \
+  psql -U postgres_user -d guacamole_db \
+  -c "SELECT name FROM guacamole_entity WHERE type='USER' ORDER BY name;"
+```
+
+Delete the user in Keycloak admin console, wait 30 seconds for the next sync cycle, then run the query again.
+
+Expected result: the deleted user no longer appears in the list.
+
+### Verify Linux user is removed from desktop pods
+
+```bash
+DESKTOP_POD=$(kubectl get pod -n backend -l app=desktop \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n backend "$DESKTOP_POD" -- id <deleted-username>
+```
+
+Expected result: `id: '<deleted-username>': no such user`
+
+---
+
+## 8. Result
+
+Week 8 validation confirms that:
+
+* NetworkPolicies correctly restrict traffic between Guacamole, guacd, PostgreSQL, Keycloak, and desktop
+* baseline replicas of 2 are enforced from initial deployment on both components
+* session affinity is active with a 3-hour timeout, preventing mid-session routing changes
+* deleted Keycloak users are automatically removed from Guacamole DB and desktop pods within one sync cycle
