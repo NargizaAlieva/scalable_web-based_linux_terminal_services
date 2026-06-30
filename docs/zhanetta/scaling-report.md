@@ -98,7 +98,7 @@ Scaling back from 5 → 3 settled cleanly to exactly 3 Running pods
 
 ## Autoscaling (HPA)
 
-A HorizontalPodAutoscaler (`desktop-hpa`) is configured for automatic scaling:
+A HorizontalPodAutoscaler (`desktop-hpa`) is configured for automatic scaling. This requires the Metrics Server to be installed in the cluster (see `deployment.md`, Step 6) — without it, CPU metrics show as `<unknown>` and the HPA cannot scale.
 
 ```bash
 kubectl get hpa desktop-hpa -n backend

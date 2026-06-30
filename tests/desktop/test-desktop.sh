@@ -102,15 +102,18 @@ if [ -n "$DESKTOP_POD" ]; then
     && ok "marker written to persistent volume" \
     || fail "could not write marker to /home"
 
-  kubectl delete pod -n "$NS" "$DESKTOP_POD" --grace-period=0 &>/dev/null
-  kubectl wait --for=condition=Ready pod -n "$NS" -l app="$APP" \
+  OLD_POD="$DESKTOP_POD"
+  kubectl delete pod -n "$NS" "$OLD_POD" --grace-period=0 &>/dev/null
+  kubectl wait --for=delete pod/"$OLD_POD" -n "$NS" --timeout=60s &>/dev/null || true
+  kubectl rollout status deployment/desktop-deployment -n "$NS" \
     --timeout=120s &>/dev/null || true
 
   NEW_POD=$(kubectl get pod -n "$NS" -l app="$APP" \
     --field-selector=status.phase=Running \
-    -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+    -o jsonpath="{.items[?(@.metadata.name!=\"$OLD_POD\")].metadata.name}" 2>/dev/null \
+    | awk '{print $1}')
 
-  if [ -n "$NEW_POD" ]; then
+  if [ -n "$NEW_POD" ] && [ "$NEW_POD" != "$OLD_POD" ]; then
     PERSISTED=$(kubectl exec -n "$NS" "$NEW_POD" -- \
       sh -c "cat $MARKER 2>/dev/null" 2>/dev/null || echo "")
     [ "$PERSISTED" = "group7-persist" ] \

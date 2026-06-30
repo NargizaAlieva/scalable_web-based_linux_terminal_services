@@ -124,6 +124,17 @@ kubectl apply -f k8s/backend/desktop/service.yaml
 
 ### Step 6 — Apply the HPA
 
+The HPA scales on CPU utilization, which requires the Kubernetes Metrics Server. A stock `kind` cluster does not ship one — without it, `kubectl get hpa` will show `TARGETS: <unknown>` and the HPA will never scale.
+
+```bash
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl patch deployment metrics-server -n kube-system --type=json \
+  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+kubectl rollout status deployment metrics-server -n kube-system
+```
+
+`--kubelet-insecure-tls` is needed because `kind` nodes use self-signed kubelet certificates; it is not required on a cluster with properly signed kubelet certs.
+
 ```bash
 kubectl apply -f k8s/backend/desktop/desktop-hpa.yaml
 ```

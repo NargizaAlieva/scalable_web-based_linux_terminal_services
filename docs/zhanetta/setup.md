@@ -20,7 +20,7 @@ XFCE is a lightweight Linux desktop environment. It is suitable for container-ba
 xrdp is a service that enables Remote Desktop Protocol (RDP) access to Linux systems. Within this project, xrdp provides remote graphical access to the XFCE desktop environment running inside the container. It acts as a communication bridge between the desktop backend and the Guacamole access layer.
 
 ### dbus
-D-Bus is an inter-process communication system required by XFCE to function correctly. The dbus daemon is started explicitly in the container entrypoint before xrdp, ensuring that XFCE desktop sessions initialize properly.
+D-Bus is an inter-process communication system required by XFCE to function correctly. The `dbus-x11` package is installed in the image so that a per-session D-Bus instance is started automatically by `startxfce4` when the XFCE session launches; `entrypoint.sh` itself does not start a dbus daemon explicitly.
 
 ### PAM (Pluggable Authentication Modules)
 PAM is the Linux authentication framework used by xrdp to verify users and manage sessions. A custom PAM configuration (`xrdp-sesman`) includes a session script (`create-user.sh`) intended for automatic Linux user creation.
