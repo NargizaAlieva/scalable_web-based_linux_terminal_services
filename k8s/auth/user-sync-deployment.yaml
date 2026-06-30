@@ -54,6 +54,16 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 30
             failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - test -f /tmp/last-successful-sync && find /tmp/last-successful-sync -mmin -2 | grep -q .
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
           resources:
             requests:
               cpu: "50m"

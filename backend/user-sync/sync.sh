@@ -24,31 +24,57 @@ while true; do
     continue
   fi
 
-  # Fetching all users from the project realm
-  KEYCLOAK_USERS_JSON=$(curl -sf --max-time 10 \
-    "${KEYCLOAK_BASE_URL}/admin/realms/${REALM}/users?max=1000" \
-    -H "Authorization: Bearer ${TOKEN}")
+  # Fetch every Keycloak user. The Admin API is paginated and silently
+  # truncates results if only one max=1000 request is used.
+  KEYCLOAK_USERS=""
+  FIRST=0
+  PAGE_SIZE=100
+  FETCH_FAILED=0
 
-  if [ -z "$KEYCLOAK_USERS_JSON" ]; then
-    echo "[sync] ERROR: Failed to fetch users from Keycloak, retrying in 30s..."
+  while true; do
+    KEYCLOAK_USERS_JSON=$(curl -sf --max-time 10 \
+      "${KEYCLOAK_BASE_URL}/admin/realms/${REALM}/users?first=${FIRST}&max=${PAGE_SIZE}" \
+      -H "Authorization: Bearer ${TOKEN}") || FETCH_FAILED=1
+
+    if [ "$FETCH_FAILED" = "1" ]; then
+      echo "[sync] ERROR: Failed to fetch a Keycloak user page."
+      break
+    fi
+
+    if ! echo "$KEYCLOAK_USERS_JSON" | jq -e 'type == "array"' >/dev/null; then
+      echo "[sync] ERROR: Failed to fetch a valid Keycloak user page."
+      FETCH_FAILED=1
+      break
+    fi
+
+    PAGE_USERS=$(echo "$KEYCLOAK_USERS_JSON" | jq -r '.[].username')
+    if [ -n "$PAGE_USERS" ]; then
+      KEYCLOAK_USERS="${KEYCLOAK_USERS}${KEYCLOAK_USERS:+
+}${PAGE_USERS}"
+    fi
+
+    PAGE_COUNT=$(echo "$KEYCLOAK_USERS_JSON" | jq 'length')
+    if [ "$PAGE_COUNT" -lt "$PAGE_SIZE" ]; then
+      break
+    fi
+
+    FIRST=$((FIRST + PAGE_SIZE))
+  done
+
+  if [ "$FETCH_FAILED" = "1" ]; then
+    echo "[sync] ERROR: User synchronization aborted, retrying in 30s..."
     sleep 30
     continue
   fi
-
-  if ! echo "$KEYCLOAK_USERS_JSON" | jq -e 'type == "array"' >/dev/null; then
-    echo "[sync] ERROR: Unexpected Keycloak users response, retrying in 30s..."
-    sleep 30
-    continue
-  fi
-
-  KEYCLOAK_USERS=$(echo "$KEYCLOAK_USERS_JSON" | jq -r '.[].username')
 
   # Finding all running desktop pods to sync accounts into
+  # --request-timeout is intentionally omitted: combined with in-cluster
+  # config it makes this kubectl version (client-go) drop the API server
+  # address and fall back to localhost:8080.
   DESKTOP_PODS=$(kubectl get pods -n "${DESKTOP_NAMESPACE}" \
     -l "${DESKTOP_LABEL}" \
     --field-selector=status.phase=Running \
     --no-headers \
-    --request-timeout=15s \
     -o custom-columns=':metadata.name')
 
   if [ -z "$DESKTOP_PODS" ]; then
@@ -66,23 +92,39 @@ while true; do
         ;;
     esac
 
+    # Stable UIDs keep shared NFS ownership consistent across desktop pods.
+    USER_CHECKSUM=$(printf '%s' "$USERNAME" | cksum | awk '{print $1}')
+    USER_UID=$((20000 + USER_CHECKSUM % 40000))
+
     for POD in $DESKTOP_PODS; do
       echo "[sync] Ensuring Linux user '$USERNAME' exists in pod '$POD'..."
 
-      kubectl exec -n "${DESKTOP_NAMESPACE}" "$POD" --request-timeout=15s -- bash -c "
+      kubectl exec -n "${DESKTOP_NAMESPACE}" "$POD" -- bash -c "
+        UID_OWNER=\$(getent passwd '$USER_UID' | cut -d: -f1 || true)
+        if [ -n \"\$UID_OWNER\" ] && [ \"\$UID_OWNER\" != '$USERNAME' ]; then
+          echo '[sync] ERROR: UID $USER_UID is already assigned to another account.'
+          exit 1
+        fi
+
         if ! id '$USERNAME' &>/dev/null; then
           if [ ! -d '/home/$USERNAME' ]; then
             # First pod: create the user and home directory normally.
-            useradd -m -s /bin/bash '$USERNAME'
+            useradd -m -u '$USER_UID' -s /bin/bash '$USERNAME'
           else
-            # Subsequent pods: home already exists on shared NFS — register user without recreating it.
-            useradd -M -d '/home/$USERNAME' -s /bin/bash '$USERNAME'
+            # Subsequent pods register the same UID without recreating the
+            # shared home directory.
+            useradd -M -u '$USER_UID' -d '/home/$USERNAME' -s /bin/bash '$USERNAME'
           fi
-          # Password is random and not stored; Guacamole connects via shared desktop service account, not per-user passwords.
-          PASSWORD=\"\$(tr -dc A-Za-z0-9 </dev/urandom | head -c 24)\"
-          echo '$USERNAME:'"\$PASSWORD" | chpasswd
           echo '[sync] Created Linux user $USERNAME'
+        elif [ \"\$(id -u '$USERNAME')\" != '$USER_UID' ]; then
+          usermod -u '$USER_UID' '$USERNAME'
+          chown -R '$USERNAME:$USERNAME' '/home/$USERNAME'
+          echo '[sync] Migrated Linux UID for $USERNAME to $USER_UID'
         fi
+
+        # Demo credential contract shared with sql/guacamole-setup.sql.
+        # A production deployment should replace this with PAM/OIDC.
+        echo '$USERNAME:$USERNAME' | chpasswd
       " || echo "[sync] WARNING: Failed to create user '$USERNAME' in pod '$POD'"
     done
   done
@@ -91,7 +133,7 @@ while true; do
   echo "[sync] Checking for stale Linux users..."
 
   for POD in $DESKTOP_PODS; do
-    LOCAL_USERS=$(kubectl exec -n "${DESKTOP_NAMESPACE}" "$POD" --request-timeout=15s -- \
+    LOCAL_USERS=$(kubectl exec -n "${DESKTOP_NAMESPACE}" "$POD" -- \
       awk -F: '$3 >= 1000 && $1 != "desktopuser" && $1 != "nobody" {print $1}' \
       /etc/passwd 2>/dev/null || true)
 
@@ -106,12 +148,13 @@ while true; do
 
       if [ "$FOUND" = "0" ]; then
         echo "[sync] Removing stale Linux user '$LOCAL_USER' from pod '$POD'..."
-        kubectl exec -n "${DESKTOP_NAMESPACE}" "$POD" --request-timeout=15s -- userdel "$LOCAL_USER" \
+        kubectl exec -n "${DESKTOP_NAMESPACE}" "$POD" -- userdel "$LOCAL_USER" \
           || echo "[sync] WARNING: Failed to remove user '$LOCAL_USER' from pod '$POD'"
       fi
     done
   done
 
+  touch /tmp/last-successful-sync
   echo "[sync] Cycle done, sleeping 30s..."
   sleep 30
 done
