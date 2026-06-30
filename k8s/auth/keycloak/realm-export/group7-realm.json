@@ -55,7 +55,8 @@
         "composites": {
           "realm": [
             "offline_access",
-            "uma_authorization"
+            "uma_authorization",
+            "all-users"
           ],
           "client": {
             "account": [
@@ -64,6 +65,15 @@
             ]
           }
         },
+        "clientRole": false,
+        "containerId": "10119985-8489-469d-ac4c-d2f4bd5fe055",
+        "attributes": {}
+      },
+      {
+        "id": "7c8a5d47-8b2e-4d65-9e7a-2f4a6179d021",
+        "name": "all-users",
+        "description": "Grants access to the shared Guacamole desktop",
+        "composite": false,
         "clientRole": false,
         "containerId": "10119985-8489-469d-ac4c-d2f4bd5fe055",
         "attributes": {}
@@ -734,12 +744,12 @@
       "redirectUris": [
         "http://hello.local/guacamole/*",
         "https://hello.local/guacamole/*",
-        "http://localhost:8081/guacamole/*"
+        "http://localhost:8080/guacamole/*"
       ],
       "webOrigins": [
         "http://hello.local",
         "https://hello.local",
-        "http://localhost:8081"
+        "http://localhost:8080"
       ],
       "notBefore": 0,
       "bearerOnly": false,
@@ -762,6 +772,23 @@
       "authenticationFlowBindingOverrides": {},
       "fullScopeAllowed": true,
       "nodeReRegistrationTimeout": -1,
+      "protocolMappers": [
+        {
+          "id": "18d67db6-7c41-42cf-ae71-e22ff87b4628",
+          "name": "guacamole-groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "claim.name": "groups",
+            "jsonType.label": "String"
+          }
+        }
+      ],
       "defaultClientScopes": [
         "web-origins",
         "acr",
