@@ -1,0 +1,46 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Production resources only. Templates, examples, archived manifests and the
+# raw Keycloak realm JSON are deliberately excluded.
+resources:
+  - namespaces.yaml
+
+  - db/minio/minio-pvc.yaml
+  - db/minio/minio-service.yaml
+  - db/minio/minio-deployment.yaml
+  - db/minio/minio-init-job.yaml
+  - db/postgres/cnpg-cluster.yaml
+  - db/db-networkpolicy.yaml
+
+  - auth/keycloak/realm-configmap.yaml
+  - auth/keycloak/service.yaml
+  - auth/keycloak/deployment.yaml
+  - auth/keycloak/keycloak-hpa.yaml
+  - auth/keycloak/keycloak-pdb.yaml
+  - auth/keycloak/keycloak-networkpolicy.yaml
+  - auth/keycloak/keycloak-ingress.yaml
+  - auth/user-sync-rbac.yaml
+  - auth/user-sync-deployment.yaml
+
+  - backend/desktop/nfs-server.yaml
+  - backend/desktop/user-home-pvc.yaml
+  - backend/desktop/service.yaml
+  - backend/desktop/deployment.yaml
+  - backend/desktop/desktop-hpa.yaml
+  - backend/desktop/desktop-pdb.yaml
+
+  - backend/guacamole/guacd-service.yaml
+  - backend/guacamole/guacd-deployment.yaml
+  - backend/guacamole/guacd-hpa.yaml
+  - backend/guacamole/guacamole-service.yaml
+  - backend/guacamole/guacamole-deployment.yaml
+  - backend/guacamole/guacamole-hpa.yaml
+  - backend/guacamole/guacamole-pdb.yaml
+  - backend/guacamole/guacamole-networkpolicy.yaml
+  - ingress/guacamole-ingress.yaml
+
+  - devops/gitea/gitea-pvc.yaml
+  - devops/gitea/gitea-service.yaml
+  - devops/gitea/gitea-deployment.yaml
+  - devops/gitea/gitea-ingress.yaml
