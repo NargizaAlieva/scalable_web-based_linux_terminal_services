@@ -4,6 +4,12 @@
 
 This document describes the setup of the identity and database layer of the system.
 
+> **Current implementation:** The week-by-week sections below preserve project
+> history. For a fresh installation, use the root `README.md`,
+> `k8s/kustomization.yaml`, and `scripts/setup/init-guacamole-db.sh`. The archived
+> single-instance PostgreSQL manifests and custom `app_users` schema are not
+> part of the current CNPG deployment.
+
 This layer is responsible for user authentication and persistent data storage. It includes the deployment of PostgreSQL and the preparation for integrating an authentication service (Keycloak).
 
 The setup assumes that the Kubernetes cluster and base infrastructure are already configured.
@@ -250,7 +256,9 @@ args:
   - --import-realm
 ```
 
-This restores the group7 realm and guacamole client configuration automatically during startup.
+This creates the `group7` realm and Guacamole client on the first startup.
+Keycloak deliberately skips startup imports when the realm already exists.
+Later realm changes require an explicit migration or offline re-import.
 
 ---
 
@@ -780,7 +788,7 @@ replication:
 | Protection | Against |
 |---|---|
 | CNPG replication (3 instances) | pod crash, node failure |
-| MinIO backup | accidental data deletion, full cluster loss |
+| MinIO backup | accidental database deletion while the MinIO PVC survives |
 
 ---
 
@@ -915,10 +923,12 @@ kubectl apply -f k8s/db/postgres/cnpg-scheduled-backup.yaml
 
 ## Summary
 
-PostgreSQL backups are now automated. MinIO runs inside the cluster and acts
+PostgreSQL backups are automated. MinIO runs inside the same cluster and acts
 as an S3-compatible store. CNPG writes a full backup every night at 02:00 and
-continuously archives WAL files. Backups are retained for 7 days and can be
-used for point-in-time recovery.
+continuously archives WAL files. Backups are retained for 7 days. This supports
+point-in-time recovery only while the MinIO PVC survives; it does not protect
+against loss of the kind host or the entire cluster. A production deployment
+must use an external object store and test restoration regularly.
 
 ___
 

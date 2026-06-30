@@ -4,6 +4,11 @@
 
 This document describes how the authentication and database layer will be deployed and integrated into the Kubernetes system.
 
+> **Current implementation:** Use the root `README.md`,
+> `k8s/kustomization.yaml`, and `scripts/setup/init-guacamole-db.sh` for deployment.
+> Earlier week sections document historical designs and may reference archived
+> single-instance PostgreSQL resources.
+
 ---
 
 # Concept and Design (Week 1)

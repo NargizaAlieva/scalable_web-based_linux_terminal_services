@@ -1,0 +1,524 @@
+# Full Project Setup and Test Guide
+
+This guide performs a clean deployment of the complete Group 7 platform on a
+local multi-node kind cluster.
+
+The reference environment is Debian 13 amd64. On Windows, start Docker Desktop
+with Linux containers and run the Bash commands from Git Bash.
+
+## 1. Open the repository
+
+```bash
+cd /path/to/20261_group_07
+```
+
+On this workstation the repository is:
+
+```text
+C:\Nargiza\Hof\20261_group_07
+```
+
+## 2. Verify prerequisites
+
+Docker must be running before kind can list, delete, or create clusters.
+
+```bash
+docker version
+docker compose version
+kubectl version --client
+kind version
+openssl version
+```
+
+If `docker version` cannot connect to the Docker API on Windows, start Docker
+Desktop and wait until its Linux engine reports that it is running.
+
+## 3. Delete the previous cluster
+
+```bash
+kind delete cluster --name group7-cluster
+```
+
+It is safe if kind reports that the cluster does not exist.
+
+Confirm that it is gone:
+
+```bash
+kind get clusters
+```
+
+## 4. Create the clean multi-node cluster
+
+```bash
+kind create cluster --config infra/kind-cluster.yaml
+kubectl cluster-info --context kind-group7-cluster
+kubectl get nodes -o wide
+```
+
+Expected result:
+
+- one control-plane node;
+- three worker nodes;
+- all four nodes become `Ready`.
+
+## 5. Install required cluster components
+
+### CloudNativePG
+
+```bash
+kubectl apply --server-side -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.25/releases/cnpg-1.25.0.yaml
+
+kubectl wait --for=condition=Available deployment/cnpg-controller-manager -n cnpg-system --timeout=180s
+```
+
+### NGINX Ingress Controller
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+
+# The upstream manifest does not reliably pin the controller to the
+# control-plane node, but only the control-plane has hostPort 80/443
+# mapped (see infra/kind-cluster.yaml). Without this, the controller can
+# be scheduled onto a worker node and keycloak.local/hello.local will
+# accept TCP connections but return no HTTP response.
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=json \
+  -p='[{"op":"add","path":"/spec/template/spec/nodeSelector/ingress-ready","value":"true"}]'
+
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+```
+
+### Metrics Server
+
+Metrics Server is required by the HorizontalPodAutoscalers.
+
+```bash
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+
+kubectl patch deployment metrics-server -n kube-system --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+
+kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
+```
+
+When running this step from PowerShell instead of Git Bash, use a patch file.
+Inline JSON can lose its quotation marks while PowerShell passes it to
+`kubectl`:
+
+```powershell
+$patch = @'
+[
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/args/-",
+    "value": "--kubelet-insecure-tls"
+  }
+]
+'@
+
+$patch | Set-Content "$env:TEMP\metrics-server-patch.json" -Encoding ascii
+kubectl patch deployment metrics-server -n kube-system --type=json --patch-file "$env:TEMP\metrics-server-patch.json"
+Remove-Item "$env:TEMP\metrics-server-patch.json"
+
+kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
+```
+
+## 6. Build and load local images
+
+Only the two locally developed images used by the production Kustomization need
+to be built.
+
+```bash
+docker build -t desktop:1.0 backend/desktop
+docker build -t user-sync:latest backend/user-sync
+
+kind load docker-image desktop:1.0 --name group7-cluster
+kind load docker-image user-sync:latest --name group7-cluster
+```
+
+Verify that kind contains the images:
+
+```bash
+docker exec group7-cluster-control-plane crictl images
+```
+
+## 7. Create namespaces and project Secrets
+
+Create the required Kubernetes namespaces:
+
+```bash
+kubectl apply -f k8s/namespaces.yaml
+```
+
+### Linux / Git Bash / macOS
+
+Run the secret configuration script:
+
+```bash
+bash scripts/setup/configure-secrets.sh
+```
+
+### Windows PowerShell
+
+When using PowerShell, kubectl may work correctly in PowerShell but not inside bash, because the bash environment may not see the same Kubernetes context.
+
+To avoid this, first export the active kubeconfig to a project-local file:
+
+```powershell
+kubectl config view --raw > .kind-kubeconfig
+```
+Verify that the exported kubeconfig points to the correct Kind cluster:
+
+```powershell
+kubectl --kubeconfig .kind-kubeconfig config current-context
+```
+
+Expected output: `kind-group7-cluster`
+
+Then run the secret configuration script from PowerShell using the exported kubeconfig:
+
+```powershell
+bash -lc 'export KUBECONFIG=/mnt/c/Nargiza/Hof/20261_group_07/.kind-kubeconfig; bash scripts/setup/configure-secrets.sh'
+```
+
+For a different local project path, replace:
+
+```powershell
+/mnt/c/Nargiza/Hof/20261_group_07/.kind-kubeconfig
+```
+with the corresponding WSL path to the generated .kind-kubeconfig file.
+
+The script:
+
+- preserves existing Secret values when rerun;
+- generates missing passwords;
+- synchronizes the PostgreSQL password across CNPG, Keycloak and Guacamole;
+- synchronizes the OIDC client secret across Keycloak and Guacamole;
+- does not print generated values.
+
+Confirm that the required Secrets exist:
+
+```bash
+kubectl get secrets -n db
+kubectl get secrets -n auth
+kubectl get secrets -n backend
+```
+
+Retrieve the Keycloak admin password when you need to log in to the admin
+console (the script never prints it, so this is the only way to read it back):
+
+```bash
+kubectl get secret keycloak-secret -n auth -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d
+```
+
+## 8. Deploy production resources
+
+Use the production Kustomization. Do not recursively apply the entire `k8s/`
+directory because it also contains examples, archived files and templates.
+
+```bash
+kubectl apply --server-side -k k8s
+```
+
+Immediately wait for the MinIO bucket initialization Job:
+
+```bash
+kubectl wait --for=condition=complete job/minio-init -n db --timeout=180s
+
+kubectl logs -n db job/minio-init
+```
+
+Expected log:
+
+```text
+Bucket cnpg-backup ready.
+```
+
+## 9. Wait for PostgreSQL
+
+```bash
+kubectl wait --for=condition=Ready cluster/postgres-cluster -n db --timeout=300s
+
+kubectl get cluster postgres-cluster -n db
+kubectl get pods -n db -o wide
+```
+
+Expected result:
+
+- three PostgreSQL instances;
+- three Ready instances;
+- one current primary.
+
+Enable the immediate and daily backup only after MinIO and PostgreSQL are
+ready:
+
+```bash
+kubectl apply -f k8s/db/postgres/cnpg-scheduled-backup.yaml
+kubectl get scheduledbackup -n db
+kubectl get backup -n db
+```
+
+## 10. Initialize the Guacamole database
+
+### Linux / Git Bash / macOS
+
+```bash
+bash scripts/setup/init-guacamole-db.sh
+```
+
+### Windows PowerShell
+
+```powershell
+kubectl config view --raw > .kind-kubeconfig
+
+bash -lc 'export KUBECONFIG=/mnt/c/Nargiza/Hof/20261_group_07/.kind-kubeconfig; bash scripts/setup/init-guacamole-db.sh'
+```
+
+The script discovers the current primary, loads the upstream schema only when
+it is absent, and reapplies the idempotent project setup.
+
+Restart dependent workloads once after first initialization:
+
+```bash
+kubectl rollout restart deployment/guacamole-deployment -n backend
+kubectl rollout restart deployment/user-sync -n auth
+
+kubectl rollout status deployment/guacamole-deployment -n backend --timeout=300s
+
+kubectl rollout status deployment/user-sync -n auth --timeout=300s
+```
+
+## 11. Wait for all application workloads
+
+```bash
+kubectl rollout status deployment/keycloak-deployment -n auth --timeout=300s
+kubectl rollout status deployment/guacd-deployment -n backend --timeout=300s
+kubectl rollout status deployment/desktop-deployment -n backend --timeout=300s
+kubectl rollout status deployment/nfs-provisioner -n backend --timeout=300s
+kubectl rollout status deployment/gitea-deployment -n gitea --timeout=300s
+
+kubectl get pods -A
+kubectl get pvc -A
+kubectl get ingress -A
+kubectl get hpa -A
+```
+
+All project pods should be `Running` and Ready. Completed Jobs are expected to
+show `Completed`.
+
+## 12. Configure local host names
+
+Add these entries to the machine from which the browser will be used:
+
+```text
+127.0.0.1 hello.local
+127.0.0.1 keycloak.local
+127.0.0.1 gitea.local
+```
+
+Linux:
+
+```bash
+sudo nano /etc/hosts
+```
+
+Windows: open PowerShell as Administrator and edit:
+
+```text
+C:\Windows\System32\drivers\etc\hosts
+```
+
+Verify routing:
+
+```bash
+curl -I http://hello.local/guacamole/
+curl -I http://keycloak.local/auth/
+curl -I http://gitea.local/
+```
+
+## 13. Verify authentication and the desktop
+
+Check that user synchronization completed:
+
+```bash
+kubectl logs -n auth deployment/user-sync --tail=100
+
+DESKTOP_POD="$(kubectl get pod -n backend -l app=desktop \
+  -o jsonpath='{.items[0].metadata.name}')"
+
+kubectl exec -n backend "$DESKTOP_POD" -- id testuser
+```
+
+Open:
+
+```text
+http://hello.local/guacamole/
+```
+
+Use the Keycloak development account:
+
+```text
+Username: testuser
+Password: test123
+```
+
+Expected flow:
+
+1. Guacamole redirects to Keycloak.
+2. Keycloak authenticates `testuser`.
+3. The `all-users` claim grants access to `XFCE Desktop`.
+4. Guacamole connects to xrdp using the synchronized Linux account.
+5. A complete XFCE desktop opens in the browser.
+
+The Linux/RDP password is handled by the project configuration and is not typed
+into the browser.
+
+## 14. Run non-destructive validation first
+
+```bash
+bash scripts/smoke-test.sh
+bash scripts/dns-test.sh
+
+SKIP_DESTRUCTIVE_TESTS=true bash scripts/auth-test.sh
+SKIP_DESTRUCTIVE_TESTS=true bash scripts/db-test.sh
+```
+
+Then run the component integration tests:
+
+```bash
+bash tests/desktop/test-desktop.sh
+bash tests/guacamole/test-guacamole.sh
+```
+
+These component tests may restart or delete application pods as part of their
+self-healing checks.
+
+## 15. Run HA/failover tests
+
+Run these only after the normal login and desktop test succeeds:
+
+```bash
+bash scripts/auth-test.sh
+bash scripts/db-test.sh
+bash scripts/cluster-test.sh
+```
+
+These tests intentionally delete Keycloak/PostgreSQL/application pods and wait
+for Kubernetes or CloudNativePG to recover them. Use only on this disposable
+local test cluster.
+
+Afterward:
+
+```bash
+kubectl get cluster postgres-cluster -n db
+kubectl get pods -A
+kubectl get backup -n db
+```
+
+## 16. Optional database recovery test
+
+First wait until at least one backup has status `completed`:
+
+```bash
+kubectl get backup -n db
+```
+
+Then follow:
+
+```text
+docs/nargiza/recovery.md
+```
+
+The recovery test creates a separate `postgres-recovery` cluster and does not
+overwrite the running database.
+
+## 17. Optional Gitea Actions runner
+
+The base deployment starts Gitea, but the runner needs a registration token
+created through the Gitea UI.
+
+1. Open `http://gitea.local/`.
+2. Create the initial administrator.
+3. Create or mirror the project repository.
+4. Generate an Actions runner registration token.
+
+Then:
+
+```bash
+kubectl create secret generic gitea-runner-secret \
+  --namespace gitea \
+  --from-literal=GITEA_RUNNER_REGISTRATION_TOKEN='<token>'
+
+kubectl apply -f k8s/devops/gitea/runner-pvc.yaml
+kubectl apply -f k8s/devops/gitea/runner-deployment.yaml
+
+kubectl rollout status deployment/gitea-runner-deployment \
+  -n gitea \
+  --timeout=300s
+```
+
+## 18. Troubleshooting
+
+### Docker API is unavailable
+
+```text
+failed to connect to the docker API
+```
+
+Start Docker Desktop/Linux Docker Engine before using kind.
+
+### Local image cannot be pulled
+
+```bash
+kind load docker-image desktop:1.0 --name group7-cluster
+kind load docker-image user-sync:latest --name group7-cluster
+kubectl delete pod -n backend -l app=desktop
+kubectl delete pod -n auth -l app=user-sync
+```
+
+### Guacamole reports database errors
+
+```bash
+bash scripts/setup/init-guacamole-db.sh
+kubectl rollout restart deployment/guacamole-deployment -n backend
+kubectl logs -n backend deployment/guacamole-deployment --tail=200
+```
+
+### OIDC redirects fail
+
+Verify:
+
+- `hello.local` and `keycloak.local` exist in the hosts file;
+- the Keycloak realm was created from the current export;
+- this is a fresh PostgreSQL volume;
+- Keycloak and Guacamole use the same generated OIDC Secret.
+
+```bash
+kubectl get pods -n auth
+kubectl logs -n auth deployment/keycloak-deployment --tail=200
+kubectl logs -n backend deployment/guacamole-deployment --tail=200
+```
+
+### HPA metrics show `<unknown>`
+
+```bash
+kubectl get deployment metrics-server -n kube-system
+kubectl top pods -A
+```
+
+### NetworkPolicy blocks PostgreSQL
+
+```bash
+kubectl get networkpolicy -n db
+kubectl logs -n cnpg-system deployment/cnpg-controller-manager --tail=200
+kubectl get cluster postgres-cluster -n db
+```
+
+## 19. Final cleanup
+
+Delete the disposable test cluster:
+
+```bash
+kind delete cluster --name group7-cluster
+```
+
+Docker images can be removed separately if desired; deleting the kind cluster
+does not remove images from the host Docker engine.

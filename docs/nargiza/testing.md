@@ -4,6 +4,10 @@
 
 This document describes the validation of the PostgreSQL deployment and its internal connectivity within the Kubernetes cluster.
 
+> **Current implementation:** Automated checks are in `scripts/auth-test.sh`,
+> `scripts/db-test.sh`, and `.gitea/workflows/`. Earlier week sections are
+> historical evidence and may reference the retired `app_users` schema.
+
 The testing focuses on verifying that the database is correctly deployed, accessible within the cluster, and ready for integration with other system components.
 
 ---

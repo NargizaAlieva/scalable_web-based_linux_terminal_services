@@ -149,6 +149,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Nargiza setup documentation](docs/nargiza/setup.md)
 - [Nargiza structure documentation](docs/nargiza/structure.md)
 - [Nargiza testing documentation](docs/nargiza/testing.md)
+- [PostgreSQL recovery test](docs/nargiza/recovery.md)
 
 ### Integration Flow
 
@@ -218,6 +219,27 @@ Expected result:
 
 - the CloudNativePG controller deployment is available.
 
+Install the NGINX Ingress Controller and Metrics Server. Metrics Server is
+required by the HPAs:
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+
+# The upstream manifest does not reliably pin the controller to the
+# control-plane node, but only the control-plane has hostPort 80/443
+# mapped (see infra/kind-cluster.yaml). Without this, the controller can
+# be scheduled onto a worker node and keycloak.local/hello.local will
+# accept TCP connections but return no HTTP response.
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=json \
+  -p='[{"op":"add","path":"/spec/template/spec/nodeSelector/ingress-ready","value":"true"}]'
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl patch deployment metrics-server -n kube-system --type=json \
+  -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
+```
+
 ### 5. Build and Load Local Desktop Images
 
 The Kubernetes manifests use local images in kind. Build and load the Debian desktop image before deploying backend resources:
@@ -243,32 +265,43 @@ Expected result:
 
 ### 6. Deploy Kubernetes Resources
 
-Create the OIDC secret for Guacamole:
+Create or reconcile all project Secrets. Existing values are preserved;
+missing values are generated without being printed. Values may be supplied
+through the environment when deterministic credentials are required:
 
 ```bash
-kubectl create secret generic guacamole-oidc-secret -n backend \
-  --from-literal=OPENID_CLIENT_SECRET= \
-  --dry-run=client -o yaml | kubectl apply -f -
+bash scripts/setup/configure-secrets.sh
 ```
 
-Create the desktop backend secret with a real password (`k8s/backend/desktop/desktop-secret.yaml` ships with a placeholder value that must not be used as-is):
+Supported overrides include `POSTGRES_PASSWORD`,
+`POSTGRES_SUPERUSER_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`,
+`GUACAMOLE_OIDC_CLIENT_SECRET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, and
+`DESKTOP_PASSWORD`. The production Kustomization deliberately excludes the
+example Secret manifests committed under `k8s/`.
+
+Generated values are never printed by the script. Retrieve the Keycloak admin
+password from the live Secret when you need to log in to the Keycloak admin
+console:
 
 ```bash
-kubectl create secret generic desktop-secret -n backend \
-  --from-literal=DESKTOP_PASSWORD=<your-password> \
-  --dry-run=client -o yaml | kubectl apply -f -
+kubectl get secret keycloak-secret -n auth -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d
 ```
 
-Apply all resources (`--server-side` is required for CloudNativePG):
+Apply the production Kustomization (`--server-side` is required for
+CloudNativePG). Do not recursively apply the complete `k8s/` tree because that
+tree also contains examples, templates, archived files and the raw Keycloak
+realm export:
 
 ```bash
-kubectl apply -R -f ./k8s --server-side
+kubectl apply --server-side -k ./k8s
 ```
 
 Wait for the PostgreSQL cluster to become healthy (may take 2–3 minutes):
 
 ```bash
-kubectl get cluster -n db -w
+kubectl wait --for=condition=complete job/minio-init -n db --timeout=180s
+kubectl wait --for=condition=Ready cluster/postgres-cluster -n db --timeout=300s
+kubectl get cluster postgres-cluster -n db
 ```
 
 Expected:
@@ -278,19 +311,26 @@ NAME               INSTANCES   READY   STATUS                    PRIMARY
 postgres-cluster   3           3       Cluster in healthy state   postgres-cluster-1
 ```
 
-Initialize the Guacamole database:
+Once MinIO and PostgreSQL are ready, enable the immediate and daily database
+backup. It is intentionally excluded from the main Kustomization so the first
+backup cannot race bucket creation:
 
-**Linux/macOS:**
 ```bash
-kubectl exec -i postgres-cluster-1 -n db -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db" < sql/guacamole-initdb.sql
-kubectl exec -i postgres-cluster-1 -n db -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db" < sql/guacamole-setup.sql
+kubectl apply -f k8s/db/postgres/cnpg-scheduled-backup.yaml
 ```
 
-**PowerShell (Windows):**
-```powershell
-Get-Content sql/guacamole-initdb.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db"
-Get-Content sql/guacamole-setup.sql | kubectl exec -n db -i postgres-cluster-1 -- bash -c "PGPASSWORD=strongpassword psql -h 127.0.0.1 -U postgres_user -d guacamole_db"
+Initialize or reconcile the Guacamole database. The script discovers the
+current CNPG primary, reads the application password from the Kubernetes Secret,
+loads the base schema only when absent and safely reapplies project settings:
+
+```bash
+bash scripts/setup/init-guacamole-db.sh
 ```
+
+Keycloak startup import creates the realm only when it does not already exist.
+After changing `group7-realm.json` in an existing environment, explicitly
+re-import or migrate the realm through the Keycloak Admin API; restarting the
+pods alone does not update an existing realm.
 
 Restart deployments after all resources are applied:
 
@@ -319,7 +359,7 @@ Expected result:
 
 ## Docker Compose Development
 
-The local development environment is defined in `docker-compose.yml`. It starts PostgreSQL, Keycloak, Guacamole, guacd and the desktop container on a shared Docker network.
+The local development environment is defined in `docker-compose.yml`. It starts PostgreSQL, Keycloak, Guacamole, guacd and the desktop container on a shared Docker network. The desktop container provisions the two development users from the imported realm (`testuser` and `guacadmin`) so the complete OIDC-to-RDP flow can be tested locally.
 
 ```bash
 cp .env.example .env
@@ -332,6 +372,15 @@ Local access:
 - Guacamole: `http://localhost:8080/guacamole/`
 - Keycloak: `http://localhost:8081/`
 - RDP test port: `localhost:3389`
+
+Keycloak imports the realm only into an empty database. If an older development
+volume contains the previous realm configuration, recreate the development
+data before testing the corrected OIDC flow:
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
 
 Stop the environment:
 
