@@ -157,7 +157,7 @@ User authentication is handled by Keycloak, while Guacamole stores connection in
 The deployment uses:
 
 * Keycloak for identity management
-* PostgreSQL for Guacamole users, connections, and permissions
+* PostgreSQL for Guacamole connections, groups, permissions, and history
 * OIDC integration between Keycloak and Guacamole
 
 Database credentials are provided through Kubernetes Secrets.
@@ -247,16 +247,28 @@ All other traffic is blocked by default. This limits the blast radius in case of
 
 ## 15. User Lifecycle Management
 
-The user-sync service (`backend/user-sync/sync.sh`) runs continuously and synchronises users between Keycloak and the Guacamole database.
+Guacamole authorization is derived directly from Keycloak. Every realm user
+inherits the `all-users` realm role, and the Guacamole OIDC client maps realm
+roles into the `groups` claim. Guacamole then associates the external
+`all-users` group with the database group of the same name, which owns READ
+permission on the shared desktop connection.
 
-Each sync cycle:
+The user-sync service (`backend/user-sync/sync.sh`) is intentionally limited to
+Linux account lifecycle management. Each sync cycle:
 
 1. Fetches the current user list from Keycloak
-2. Inserts any new users into `guacamole_entity` — the PostgreSQL trigger `auto_grant_on_user_create` automatically creates the Guacamole user record and adds them to the `all-users` group
-3. Creates the corresponding Linux user in all running desktop pods
-4. Compares the Guacamole database user list against Keycloak and removes any users that no longer exist in Keycloak — including their Linux accounts in desktop pods
+2. Creates the corresponding Linux user in all running desktop pods
+3. Removes stale Linux accounts while preserving shared NFS home directories
 
-This ensures that user access is always consistent with the identity provider and that deleted users cannot retain access to desktop sessions.
+The sync service no longer connects to PostgreSQL or modifies Guacamole tables.
+Deleting or disabling a Keycloak user revokes Guacamole access at the identity
+provider, independently of the next Linux sync cycle.
+
+For a fresh cluster, the realm role and mapper are installed by the realm
+import. Keycloak skips import when the `group7` realm already exists, so an
+existing cluster must either recreate the development realm or add the
+`all-users` default role and the Guacamole `groups` mapper through the Keycloak
+admin console before restarting Guacamole.
 
 ---
 

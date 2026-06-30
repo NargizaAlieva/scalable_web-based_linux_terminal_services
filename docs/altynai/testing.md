@@ -348,30 +348,32 @@ Browser
 → XFCE desktop session
 ```
 
-New users are provisioned automatically: the user-sync service inserts them into
-`guacamole_entity`, the PostgreSQL trigger `auto_grant_on_user_create` creates
-their `guacamole_user` record and adds them to the `all-users` group, which holds
-READ permission on the "XFCE Desktop" connection. No manual permission assignment
-is required.
+Authorization is derived directly from the OIDC token. Every Keycloak user
+inherits the `all-users` realm role, the Guacamole client emits that role in the
+`groups` claim, and the PostgreSQL extension associates it with the database
+group of the same name. The database group holds READ permission on the
+"XFCE Desktop" connection. No per-user Guacamole database provisioning is
+required.
 
 ## Validation
 
-### 1.1 Verify Users Exist in PostgreSQL
+### 1.1 Verify the Keycloak OIDC Role and Mapper
+
+```bash
+grep -n '"name": "all-users"' \
+  k8s/auth/keycloak/realm-export/group7-realm.json
+grep -n '"claim.name": "groups"' \
+  k8s/auth/keycloak/realm-export/group7-realm.json
+```
+
+Expected result: the default `all-users` role and Guacamole groups mapper exist.
+
+### 1.2 Verify all-users Group Permissions
 
 ```bash
 PGPOD=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary \
   -o jsonpath='{.items[0].metadata.name}')
 
-kubectl exec -n db "$PGPOD" -- \
-  psql -U postgres_user -d guacamole_db \
-  -c "SELECT name, type FROM guacamole_entity WHERE type='USER' ORDER BY name;"
-```
-
-Expected result: `testuser` and `testuser2` are listed.
-
-### 1.2 Verify all-users Group Permissions
-
-```bash
 kubectl exec -n db "$PGPOD" -- \
   psql -U postgres_user -d guacamole_db \
   -c "SELECT ge.name AS group_name, gc.connection_name, gcp.permission
@@ -383,20 +385,14 @@ kubectl exec -n db "$PGPOD" -- \
 
 Expected result: `all-users` group has READ on `XFCE Desktop`.
 
-### 1.3 Verify Group Membership
+### 1.3 Verify Guacamole Reads the Groups Claim
 
 ```bash
-kubectl exec -n db "$PGPOD" -- \
-  psql -U postgres_user -d guacamole_db \
-  -c "SELECT ge.name AS username
-      FROM guacamole_user_group_member m
-      JOIN guacamole_user_group g ON m.user_group_id = g.user_group_id
-      JOIN guacamole_entity ge ON m.member_entity_id = ge.entity_id
-      JOIN guacamole_entity ge2 ON g.entity_id = ge2.entity_id
-      WHERE ge2.name = 'all-users';"
+kubectl get deployment guacamole-deployment -n backend \
+  -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="OPENID_GROUPS_CLAIM_TYPE")].value}'
 ```
 
-Expected result: all provisioned users appear in the list.
+Expected result: `groups`.
 
 ### 1.4 Verify Connection History (after login)
 
@@ -425,8 +421,9 @@ Expected result:
 
 The multi-user access validation confirms that:
 
-* user provisioning through Keycloak and user-sync is automatic
-* all provisioned users receive desktop access through the `all-users` group
+* authorization is derived directly from the Keycloak OIDC groups claim
+* all authenticated realm users receive desktop access through `all-users`
+* user-sync is limited to Linux account lifecycle management
 * concurrent sessions across multiple Guacamole replicas are stable
 * connection permissions are enforced correctly through PostgreSQL
 
@@ -636,22 +633,22 @@ Expected result: `nginx.ingress.kubernetes.io/affinity: cookie` and `nginx.ingre
 
 ## 8.4 User Removal Validation
 
-The user-sync service now removes users from Guacamole and desktop pods when they are deleted from Keycloak.
+Deleting or disabling a user in Keycloak immediately prevents future OIDC
+authentication. The user-sync service removes the stale Linux account from
+desktop pods during its next cycle but preserves the shared home directory.
 
-### Verify a user is removed from Guacamole DB after Keycloak deletion
+### Verify access is revoked and the Linux account is removed
 
 ```bash
-PGPOD=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary \
-  -o jsonpath='{.items[0].metadata.name}')
-
-kubectl exec -n db "$PGPOD" -- \
-  psql -U postgres_user -d guacamole_db \
-  -c "SELECT name FROM guacamole_entity WHERE type='USER' ORDER BY name;"
+kubectl logs -n auth deployment/user-sync --tail=100
+kubectl exec -n backend <desktop-pod> -- getent passwd <deleted-user>
 ```
 
-Delete the user in Keycloak admin console, wait 30 seconds for the next sync cycle, then run the query again.
+Delete the user in Keycloak admin console, verify that a new Guacamole login is
+rejected, wait 30 seconds for the next sync cycle, then check the desktop pod.
 
-Expected result: the deleted user no longer appears in the list.
+Expected result: OIDC login is rejected and `getent` returns no Linux account.
+The user's shared home directory is retained for controlled cleanup or recovery.
 
 ### Verify Linux user is removed from desktop pods
 
@@ -673,4 +670,5 @@ Week 8 validation confirms that:
 * NetworkPolicies correctly restrict traffic between Guacamole, guacd, PostgreSQL, Keycloak, and desktop
 * baseline replicas of 2 are enforced from initial deployment on both components
 * session affinity is active with a 3-hour timeout, preventing mid-session routing changes
-* deleted Keycloak users are automatically removed from Guacamole DB and desktop pods within one sync cycle
+* deleted Keycloak users immediately lose OIDC access, while stale Linux
+  accounts are removed from desktop pods within one sync cycle
