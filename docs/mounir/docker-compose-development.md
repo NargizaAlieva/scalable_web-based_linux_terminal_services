@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Docker Compose setup provides a local development environment for the core Group 7 services. It is not the production deployment; production is still based on Kubernetes. The Compose file is useful for checking service configuration, database initialization and the basic Guacamole-to-desktop path without recreating the full kind cluster.
+The Docker Compose setup is a local development environment for the main Group 7 services. It is not the production deployment; production still runs on Kubernetes. I used it to check service configuration, database initialization and the basic Guacamole-to-desktop path without recreating the full kind cluster every time.
 
 ## Files
 

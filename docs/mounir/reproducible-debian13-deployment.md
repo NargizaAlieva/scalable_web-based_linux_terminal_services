@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This guide documents the deployment path that was corrected for the Group 7 Kubernetes setup. Earlier instructions pointed to files that were no longer in the documented location, for example the cluster configuration was described as `k8s/kind-cluster.yaml` although the repository uses `infra/kind-cluster.yaml`.
+This guide documents the deployment path that was corrected for the Group 7 Kubernetes setup. Some older instructions pointed to files that were no longer in the same place. For example, the cluster configuration was described as `k8s/kind-cluster.yaml`, but the repository uses `infra/kind-cluster.yaml`.
 
 The guide focuses on the cluster foundation work: creating the multi-node kind cluster, applying the shared namespaces, installing required cluster dependencies, loading local images into kind and running the validation scripts from `scripts/`.
 
@@ -182,7 +182,7 @@ kubectl get svc -A
 kubectl get endpoints -A
 ```
 
-Use the endpoint output to check whether Services actually select pods. For example, `guacamole-service`, `guacd`, `desktop-service`, `keycloak-service` and `postgres-cluster-rw` should have endpoints once their workloads are running.
+Use the endpoint output to check whether Services actually select pods. For example, `guacamole-service`, `guacd`, `desktop-service`, `keycloak-service` and `postgres-cluster-rw` should have endpoints after their workloads are running.
 
 ## Initialize Guacamole Database When Required
 
@@ -209,7 +209,7 @@ Expected result:
 ./scripts/smoke-test.sh
 ```
 
-The smoke test checks the parts of the cluster foundation that should be visible after deployment:
+The smoke test checks the cluster foundation parts that should be visible after deployment:
 
 - Kubernetes API is reachable.
 - Required namespaces exist.

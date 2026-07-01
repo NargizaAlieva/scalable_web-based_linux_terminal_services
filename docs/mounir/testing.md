@@ -61,7 +61,7 @@ kubectl get pods -n backend
 ```
 
 Result:
-- Pod successfully scheduled
+- Pod was scheduled
 - Status: Running
 
 Cleanup:
@@ -73,7 +73,7 @@ kubectl delete pod test-nginx -n backend
 
 ## 5. Observations
 
-- Cluster successfully schedules pods
+- Cluster schedules pods
 - Networking functional within cluster
 - Kubernetes control plane stable
 
@@ -81,7 +81,7 @@ kubectl delete pod test-nginx -n backend
 
 ## Conclusion 
 
-The Kubernetes cluster is fully operational and ready for further development and deployment in Week 2.
+The Kubernetes cluster is ready for the Week 2 deployment work.
 
 ---
 
@@ -95,7 +95,7 @@ kubectl get configmap -n backend
 
 Result:
 
-- ConfigMap successfully created
+- ConfigMap was created
 
 Output Example in Terminal:
 ```
@@ -153,7 +153,7 @@ kubectl get svc -n backend
 
 Result:
 
-- Service created successfully
+- Service was created
 - ClusterIP assigned
 
 Output Example in Terminal:
@@ -199,7 +199,7 @@ wget -qO- http://test-backend-service
 
 Result:
 
-- DNS resolved successfully
+- DNS resolved
 - Service returned nginx welcom page
 - Internal communication within namespace works
 
@@ -220,7 +220,7 @@ wget -qO- http://test-backend-service.backend.svc.cluster.local
 
 Result:
 
-- DNS resolution successfully across namespaces
+- DNS resolved across namespaces
 - HTTP request returned nginx welcom page
 - Service reachable from another namespace
 
@@ -241,7 +241,7 @@ wget -qO- http://test-auth-service.auth.svc.cluster.local
 
 Result:
 
-- DNS resolution successfully
+- DNS resolved
 - Communication works in both directions
 - Services accessible across namespaces
 
@@ -285,7 +285,7 @@ nslookup postgres-service.db.svc.cluster.local
 
 Result:
 
-- All services were resolved successfully by Kubernetes DNS
+- All services were resolved by Kubernetes DNS
 - Backend and database communication paths are prepared for integration
 
 Additionl services were tested from a debug pod in the "backend" namespace.
@@ -461,7 +461,7 @@ Result:
 HTTP/1.1 200
 ```
 
-The Guacamole frontend responded successfully.
+The Guacamole frontend responded.
 
 ---
 
@@ -521,7 +521,7 @@ kubectl logs deployment/test-auth -n auth
 Result:
 
 * No critical runtime errors detected
-* Services started successfully
+* Services started
 
 ---
 
@@ -531,7 +531,7 @@ The Week 5 integration tests confirmed:
 
 * Kubernetes DNS works correctly
 * Cross-namespace communication works
-* Services communicate successfully 
+* Services communicate
 * HTTP and TCP connectivity function correctly
 * Core backend services are operational
 
@@ -583,7 +583,7 @@ Connection to:
 postgres-service.db.svc.cluster.local
 ```
 
-was successful.
+worked.
 
 ---
 
@@ -591,7 +591,7 @@ was successful.
 
 The Keycloak deployment initially required extended startup time after the clean redeployment.
 
-After increasing the resource allocation and allowing sufficient initialization time, the Keycloak service started successfully and became reachable through browser-based access using Kubernetes port forwarding.
+After increasing the resource allocation and giving it enough time to initialize, the Keycloak service started and became reachable through Kubernetes port forwarding.
 
 ---
 
@@ -635,9 +635,9 @@ The clean redeployment test confirmed that:
 - Service discovery works correctly
 - Cross-namespace communication works correctly 
 - PostgreSQL integration works correctly
-- Keycloak deployment can start successfully
+- Keycloak deployment can start
 
-The validation also identified missing authentication configuration dependencies that should be added to the repository for fully reproducible platform deployment.
+The validation also showed missing authentication configuration dependencies that should be added to the repository for a reproducible platform deployment.
 
 ---
 
@@ -682,16 +682,16 @@ Impact:
 
 Validation steps:
 
-1. Applied updated deplyoment manifests.
-2. Verified successful rollout of deployments.
+1. Applied updated deployment manifests.
+2. Verified the rollout of deployments.
 3. Checked deployment resource configuration using:
 
 ```bash
-    kubectl describe deplyoment guacamole-deployment -n backend
-    kubectl describe deplyoment guacd-deployment -n backend
+    kubectl describe deployment guacamole-deployment -n backend
+    kubectl describe deployment guacd-deployment -n backend
 ```
 
-4. Confirmed all backend pods were running successfully:
+4. Confirmed all backend pods were running:
 
 ```bash 
 kubectl get pods -n backend
@@ -699,8 +699,8 @@ kubectl get pods -n backend
 
 Result:
 
-- Guacamole deployment running successfully
-- guacd deplyoment running successfully 
+- Guacamole deployment running
+- guacd deployment running
 - Resource requests and limits correctly applied
 - No service interruption observed after deployment
 
@@ -721,10 +721,10 @@ kubectl get pods -n backend
 Result:
 
 ```text
-debian-deplyoment-... 1/1 Running
+debian-deployment-... 1/1 Running
 ```
 
-The Debian backend pod started successfully.
+The Debian backend pod started.
 
 ## Service Verification
 
@@ -739,7 +739,7 @@ Result:
 debian-service ClusterIP 3389/TCP
 ```
 
-The Debian backend service was created successfully.
+The Debian backend service was created.
 
 ## RDP Port Connectivity Test
 
@@ -772,9 +772,8 @@ The test confirms that:
 
 ## Conclusion 
 
-The Debian 13 XFCE xrdp backend was successfully added and validated.
+The Debian 13 XFCE xrdp backend was added and validated.
 
 This fulfills the requirement for complete Linux desktop provisioning through Guacamole.
 
 ---
-

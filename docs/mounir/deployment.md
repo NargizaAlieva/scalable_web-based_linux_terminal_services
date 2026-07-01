@@ -1,4 +1,4 @@
-﻿# Deployment Instruction (Week 1)
+# Deployment Instruction (Week 1)
 
 ## Overview
 
@@ -177,9 +177,9 @@ kubectl get deployments -A
 
 ## Result
 
-- Deployment created successfully
+- Deployment was created
 - Pods are running in both namespaces
-- Service are accessible inside the cluster
+- Services are accessible inside the cluster
 
 The cluster is ready for testing internal DNS and service communication.
 
@@ -195,7 +195,7 @@ Solution:
 - Converted the value to a string: "5432"
 
 Result:
-- The ConfigMap was successfully applied.
+- The ConfigMap was applied.
 - PostgreSQL deployment could proceed without errors.
 
 The desktop backend initially failed with "ImagePullBackOff" because the image "desktop:latest" was not available inside the kind cluster.
@@ -206,7 +206,7 @@ Resolution:
 - restarted the deployment
 
 Result: 
-- the desktop backend pod is now running successfully
+- the desktop backend pod is now running
 
 ---
 
@@ -247,7 +247,7 @@ Expected:
 
 ---
 
-## Best Practises
+## Best Practices
 
 * Stateless services -> scalable
 * Database -> handled separately
@@ -312,7 +312,7 @@ Service endpoints were verified using:
 kubectl get endpoints -A
 ```
 
-All critical services successfully resolved to active pod endpoints.
+The main services resolved to active pod endpoints.
 
 ---
 
@@ -338,7 +338,7 @@ labels:
 
 ## Integration Validation
 
-The following communication paths were successfully validated:
+The following communication paths were validated:
 
 * backend -> auth
 * backend -> db
@@ -351,7 +351,7 @@ The following communication paths were successfully validated:
 
 * Use Kubernetes Services instead of pod IPs
 * Use DNS-based service discovery
-* Keep labels and selectors consistend
+* Keep labels and selectors consistent
 * Validate endpoints after deployments
 
 ---
@@ -369,7 +369,7 @@ Deployment order:
 3. Backend services
 4. Ingress services
 
-The validated that the cluster configuration is reproducible and deployable from version-controlled Kubernetes manifests.
+This showed that the cluster configuration can be redeployed from the Kubernetes manifests in the repository.
 
 ---
 
@@ -454,7 +454,7 @@ Example migrated components:
 
 ## High Availability Result
 
-The HA simulation was successful.
+The HA simulation worked.
 
 Observed behavior:
 
@@ -477,7 +477,7 @@ After testing, the drained worker node was restored:
 kubectl uncordon group7-cluster-worker
 ```
 
-The node returned to normal scheduling state successfully.
+The node returned to normal scheduling state.
 
 ---
 
@@ -486,14 +486,14 @@ The node returned to normal scheduling state successfully.
 Updated the Kubernetes deployment manifests:
 
 - k8s/backend/guacamole/guacamole-deployment.yaml
-- k8s/backend/guacamole/guacd-deplyoment.yaml
+- k8s/backend/guacamole/guacd-deployment.yaml
 
 Added CPU and memory requests/limits to improve scheduling and prevent uncontrolled resource consumption.
 
-The update manifests were applied using:
+The updated manifests were applied using:
 
 ```bash
-kubectl apply -f k8s/backend/guacamole/guacamole-deplyoment.yaml
+kubectl apply -f k8s/backend/guacamole/guacamole-deployment.yaml
 kubectl apply -f k8s/backend/guacamole/guacd-deployment.yaml
 ```
 
@@ -531,7 +531,7 @@ Apply the Kubernetes manifests:
 kubectl apply -f k8s/backend/debian/
 ```
 
-## Kubernetes Deplyoment
+## Kubernetes Deployment
 
 The deployment creates a Debian desktop pod using the image:
 
@@ -573,13 +573,13 @@ Guacamole can connect to the Debian desktop backend using RDP:
 Protocol: RDP
 Hostname: debian-service
 Port: 3389
-Username: desptopuser
+Username: desktopuser
 Password: desktoppass
 ```
 
 ## Result
 
-The Debian backend is deployed as a seperate Kubernetes service and provides the required Linux desktop backend for Guacamole.
+The Debian backend is deployed as a separate Kubernetes service and provides the Linux desktop backend required by Guacamole.
 
 ---
 

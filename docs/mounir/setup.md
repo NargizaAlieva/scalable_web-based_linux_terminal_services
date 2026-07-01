@@ -1,8 +1,8 @@
-﻿# Setup Documentation (Week 1)
+# Setup Documentation (Week 1)
 
 ## Overview
 
-This documentation describes how to set up the Kubernetes cluster for Group 7.
+This document explains how I set up the Kubernetes cluster for Group 7.
 
 Cluster foundation and deployment standards were implemented and documented by Mounir.
 
@@ -16,7 +16,7 @@ The setup is designed to work on the required environment:
 
 ## Prerequisites
 
-Ensure the following tools are installed:
+Install these tools before creating the cluster:
 
 - Docker Engine
 - kubectl
@@ -156,14 +156,14 @@ Reusable templates are provided in:
 - k8s/base/templates/deployment.yaml
 - k8s/base/templates/service.yaml
 
-**These templates must be used by all team members for consistency !!!**
+Team services should use these templates so the manifests stay consistent.
 
 ---
 
 ## Configuration Management
 
 - ConfigMaps are used for non-sensitive configuration
-- Secrets are used for credentials(e.g. passwords)
+- Secrets are used for credentials, for example passwords
 
 Examples are available in:
 
@@ -220,7 +220,7 @@ The following files were created:
 - k8s/base/examples/test-backend.yaml
 - k8s/base/examples/test-auth.yaml
 
-These deployments are used only for testing DNS and service communicationl.
+These deployments are used only for testing DNS and service communication.
 
 ---
 
@@ -239,9 +239,9 @@ kubectl get svc -A
 
 - Cluster is running correctly
 - Namespaces are available
-- Test environment prepared successfully
+- Test environment is prepared
 
-The system is ready for Deployment and Testing phases.
+The system is ready for the deployment and testing phases.
 
 ---
 
@@ -268,7 +268,7 @@ The deployment was configured with multiple replicas:
 replicas: 2
 ``` 
 
-This allows testing horizontal scaling and pod distribution
+This allows testing horizontal scaling and pod distribution.
 
 ---
 
@@ -284,7 +284,7 @@ This allows testing horizontal scaling and pod distribution
 ## Notes
 
 * Scaling is only applied to stateless services
-* Each deployment must define resources limits
+* Each deployment must define resource limits
 * Services must use labels consistently
 
 ---
@@ -292,12 +292,12 @@ This allows testing horizontal scaling and pod distribution
 # Week 5 - Integration & Network Setup
 
 ## Objective
-The objective of Week 5 was to support the integration of all Kubernetes services and validate internal communication between namespaces and services.
+The Week 5 goal was to support integration of the Kubernetes services and validate internal communication between namespaces.
 
 ---
 
 ## Integration Environment
-The following namespace were used during integration testing:
+The following namespaces were used during integration testing:
 
 * backend
 * auth
@@ -308,7 +308,7 @@ The cluster already contained:
 
 * Guacamole frontend
 * guacd backend service
-* PostgresSQL database
+* PostgreSQL database
 * Authentication service
 * Desktop backend containers
 * Ingress services
@@ -382,7 +382,7 @@ All integration tests were performed using Kubernetes Services and internal DNS 
 
 During the clean redeployment validation, additional setup dependencies were identified.
 
-### Gucamole OIDC Secret
+### Guacamole OIDC Secret
 
 The Guacamole deployment requires a manually created Kubernetes Secret:
 
@@ -426,7 +426,7 @@ This means the Keycloak authentication configuration is currently not fully repr
 
 ## Objective
 
-This setup describes how the high availability validation was performed by simulating a worder node failure in the Kubernetes cluster.
+This setup describes how the high availability validation was performed by simulating a worker node failure in the Kubernetes cluster.
 
 ---
 
@@ -452,7 +452,7 @@ kubectl get pods -A -o wide
 
 ## Simulate Worker Node Failure
 
-Discable scheduling on the worker node:
+Disable scheduling on the worker node:
 
 ```bash
 kubectl cordon group7-cluster-worker
@@ -476,7 +476,7 @@ This evicts all running application pods from the node.
 
 After draining, Kubernetes automatically reschedules the affected pods onto the remaining available worker node.
 
-Check the update pod placement:
+Check the updated pod placement:
 
 ```bash
 kubectl get pods -A -o wide
@@ -586,7 +586,7 @@ kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
 
 ## Kubernetes Resources
 
-The Kubernetes manifessts are located in:
+The Kubernetes manifests are located in:
 
 ```text
 k8s/backend/debian/

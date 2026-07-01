@@ -2,14 +2,12 @@
 
 ## Overview
 
-The k8s/ folder is organized by system layer.
-Each top-level folder represents one logical part of the overall architecture and maps to a dedicated Kubernetes namespace.
+The `k8s/` folder is organized by system layer. Each top-level folder maps to one main part of the project and usually to one Kubernetes namespace.
 
-This structure helps the team to keep deployments seperated, easier to understand, and easier to maintain.
-
----
+This makes it easier for the team to keep files separated and to find the manifests that belong to one service.
 
 ## Folder Structure
+
 ```
 k8s/
     ingress/
@@ -50,13 +48,13 @@ Namespace:
 
 Typical content:
 
-- nginx Ingress Controller
-- Ingress routing rules
+- NGINX Ingress Controller
+- ingress routing rules
 
 Purpose:
 
-- expose services to the outside
-- route browser requests to internal services
+- expose services to the browser
+- route requests to internal services
 
 ---
 
@@ -71,11 +69,11 @@ Namespace:
 Typical content:
 
 - Guacamole-related services
-- desktop containers with Debian, xfce, and xrdp
+- desktop containers with Debian, XFCE and xrdp
 
 Purpose:
 
-- provide the actual remote desktop environment
+- provide the remote desktop environment
 - handle desktop access and session backends
 
 ---
@@ -90,7 +88,7 @@ Namespace:
 
 Typical content:
 
-- Keycloak or Authentik deployments
+- Keycloak deployments
 - related services and configuration
 
 Purpose:
@@ -116,18 +114,18 @@ Typical content:
 Purpose:
 
 - store user data
-- store session-related or application-related data
+- store session and application data
 
 ---
 
 ## Why This Structure Is Used
 
-This structure provides:
+This structure is used because it gives us:
 
 - clear separation of responsibilities
 - easier collaboration between team members
 - consistent mapping between folders and namespaces
-- better maintainability of Kubernetes manifests
+- easier maintenance of Kubernetes manifests
 
 ---
 
@@ -137,18 +135,17 @@ Each team member should place their Kubernetes manifests in the folder that matc
 
 Examples:
 
-- Person 2 -> k8s/ingress/
-- Person 3 -> k8s/backend/guacamole/
-- Person 4 -> k8s/backend/desktop/
-- Person 5 -> k8s/auth/ and k8s/db/
+- Faby -> `k8s/ingress/`
+- Altynai -> `k8s/backend/guacamole/`
+- Zhanetta -> `k8s/backend/desktop/`
+- Nargiza -> `k8s/auth/` and `k8s/db/`
 
 ---
 
 ## Important Notes
 
-- All resources must be deployed into the correct namespace
-- Naming conventions and labels must follow the shared project standard
-- Services should communicate through Kubernetes Services and DNS, not fixed IP addresses
+- Deploy resources into the correct namespace.
+- Follow the shared naming and label rules.
+- Use Kubernetes Services and DNS instead of fixed IP addresses.
 
 ---
-

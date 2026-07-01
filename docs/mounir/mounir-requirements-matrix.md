@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This matrix links the cluster foundation tasks from `Cloud.pdf` to the files and commands that were added or corrected in this repository. It focuses on the Kubernetes foundation work that supports Topic 4.2: browser-based Debian desktops through Guacamole on Kubernetes.
+This matrix links the cluster foundation tasks from `Cloud.pdf` to the files and commands that were added or corrected in this repository. It focuses on the Kubernetes foundation work for Topic 4.2: browser-based Debian desktops through Guacamole on Kubernetes.
 
 The main implementation changes behind this matrix are the corrected cluster configuration path `infra/kind-cluster.yaml`, the declarative namespace manifest `k8s/namespaces.yaml`, the reusable templates in `k8s/base/templates/`, and the validation scripts in `scripts/`.
 
@@ -46,7 +46,7 @@ This document does not reassign responsibilities from the ingress, Guacamole, de
 
 ## Expected Grading Evidence
 
-A reviewer should be able to run:
+A reviewer should be able to run these checks:
 
 ```bash
 kind create cluster --config infra/kind-cluster.yaml
@@ -67,4 +67,4 @@ The checks are intentionally tied to real repository resources:
 
 ## Remaining Limitations
 
-The kind cluster is a practical multi-node simulation for grading and development. It is HA-aware for workload scheduling and failure testing, but it is not a production-grade Kubernetes control-plane HA setup. A fully redundant control plane would require additional control-plane nodes or a managed Kubernetes environment.
+The kind cluster is a practical multi-node setup for grading and development. It supports workload scheduling and failure testing, but it is not a real highly available Kubernetes control plane. For that, we would need more control-plane nodes or a managed Kubernetes environment.

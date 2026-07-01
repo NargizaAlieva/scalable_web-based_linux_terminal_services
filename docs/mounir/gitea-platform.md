@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The project requires an internal Git, CI/CD and OCI registry platform. The manifests in `k8s/devops/gitea/` provide a small Gitea installation for the local kind cluster.
+The project uses Gitea as a local Git, CI/CD and OCI registry platform. The manifests in `k8s/devops/gitea/` create a small Gitea setup for the local kind cluster.
 
 ## Files
 
@@ -79,7 +79,7 @@ kubectl logs deployment/gitea-runner-deployment -n gitea -c runner
 
 ## OCI Registry Usage
 
-Gitea packages are enabled in the deployment. After creating a user and repository, container images can be pushed to the Gitea package registry using a personal access token.
+Gitea packages are enabled in the deployment. After creating a user and repository, images can be pushed to the Gitea package registry with a personal access token.
 
 Example:
 

@@ -2,9 +2,9 @@
 
 ## Objective
 
-The objective of Week 3 team support was to assist all team members in deploying their first services in the Kubernetes cluster.
+The goal in Week 3 was to help the team deploy their first services into the Kubernetes cluster.
 
-This ensures that all componets can be integrated in the next phase of the project.
+This made it possible to start integrating the different components in the next phase.
 
 ---
 
@@ -12,25 +12,25 @@ This ensures that all componets can be integrated in the next phase of the proje
 
 During Week 3, the following components were deployed by team members:
 
-- Desktop Backend (k8s/backend/desktop)
-    - includes Dockerfile for custom container image
+- Desktop Backend (`k8s/backend/desktop`)
+    - includes a Dockerfile for the custom container image
 
-- Guacamole Layer (k8s/backend/guacamole)
-    - guacamole deployment and service
-    - guacd deployemnt and service
-- NGINX Ingress (k8s/ingress/nginx)
-- PostgresSQL Database (k8s/db/postgres)
+- Guacamole Layer (`k8s/backend/guacamole`)
+    - Guacamole deployment and service
+    - guacd deployment and service
+- NGINX Ingress (`k8s/ingress/nginx`)
+- PostgreSQL Database (`k8s/db/postgres`)
 
 Each component included: 
 
-- deployment.yaml
-- service.yaml
+- `deployment.yaml`
+- `service.yaml`
 
 Additional configuration components:
 
-- ConfigMap (k8s/db/configmap.yaml)
-- Secret (k8s/db/secret.yaml)
-- Ingress configuration (k8s/ingress/nginx/ingress.yaml)
+- ConfigMap (`k8s/db/configmap.yaml`)
+- Secret (`k8s/db/secret.yaml`)
+- Ingress configuration (`k8s/ingress/nginx/ingress.yaml`)
 
 ---
 
@@ -40,7 +40,7 @@ The following support activities were performed:
 
 ## 1. Namespace Verification
 
-Ensured that all components were deployed in the correct namespaces:
+Checked that all components were deployed in the correct namespaces:
 
 - backend -> Desktop, Guacamole
 - ingress -> NGINX
@@ -58,8 +58,8 @@ kubectl get namespaces
 
 Checked the structure of deployment.yaml files:
 
-- correct apiVersion (apps/v1)
-- correct kind (Deployment)
+- correct `apiVersion` (`apps/v1`)
+- correct `kind` (`Deployment`)
 - proper labels:
     - app
     - tier
@@ -73,7 +73,7 @@ Checked service.yaml files:
 
 - correct selector matching deployment labels
 - correct port configuration
-- ClusterIP usage for internal communication
+- `ClusterIP` usage for internal communication
 
 ### Configuration Validation
 
@@ -85,7 +85,7 @@ Additional configuration resources were reviewed:
 
 - Secrets:
     - verified creation and usage for sensitive data
-    - ensured no hardcore credentials in deployments
+    - checked that credentials were not hardcoded in deployments
 
 Commands used:
 ```bash
@@ -101,13 +101,13 @@ Two types of ingress-related configurations were present:
 - k8s/ingress/hello-ingress.yaml
 - k8s/ingress/test-app.yaml
 
-These were used as initial example for testing ingress functionality.
+These were used as first examples for testing ingress routing.
 
 ---
 
 #### 2. Custom NGINX Ingress Configuration (Mounir Support)
 
-The following files were implemented and completed:
+The following files were completed:
 
 - k8s/ingress/nginx/deployment.yaml
 - k8s/ingress/nginx/service.yaml
@@ -117,7 +117,7 @@ Tasks performed:
 - completed missing YAML configurations
 - ensured correct service references
 - verified routing structure
-- prepared ingress for future external access
+- prepared ingress for external access tests
 
 Command used:
 ```bash
@@ -126,15 +126,15 @@ kubectl get ingress -n ingress
 
 Result:
 
-- ingress configuration is defined and ready
-- integration with services prepared
+- ingress configuration is defined
+- service integration is prepared
 
 ### Backend Component Validation
 
 The backend components were reviewed and validated:
 
 #### Guacamole Layer
-- verified guacamole.deployment and guacd.deployment
+- verified Guacamole and guacd deployments
 - ensured both services are properly defined
 - checked communication between guacamole and guacd
 
@@ -151,8 +151,8 @@ kubectl get svc -n backend
 - confirmed that container image can be built and used
 
 Result:
-- backend components are correctly structured
-- deployments ready for integration in next phase
+- backend components have the expected structure
+- deployments are ready for the next integration phase
 
 
 ---
@@ -178,8 +178,8 @@ kubectl get svc -n <namespace>
 
 Result:
 
-- Pods are running successfully
-- Service are available inside the cluster
+- Pods are running
+- Services are available inside the cluster
 
 ---
 
@@ -196,7 +196,7 @@ Supported debugging of issues such as:
 
 ## Result
 
-- All team members successfully deployed at least one service
+- All team members deployed at least one service
 - Backend services (desktop, guacamole, guacd) are running
 - Database service (PostgreSQL) is running
 - Ingress-related services are present
@@ -205,7 +205,7 @@ Supported debugging of issues such as:
 Additional validation confirmed that:
 - the Guacamole service responds via HTTP
 - the PostgreSQL service is resolvable via internal Kubernetes DNS
-- backend-to-database communication pahts are available for integration
+- backend-to-database communication paths are available for integration
 
 The cluster is now ready for component integration in the next phase.
 
@@ -213,11 +213,11 @@ The cluster is now ready for component integration in the next phase.
 
 ## Conclusion
 
-The team is now prepared for the next pahse:
+The team is now prepared for the next phase:
 
-- Integration of componets (Week 4)
+- Integration of components (Week 4)
 - Scaling and high availability (Week 5-6)
 
-The successful deployment of all services confirms that the cluster foundation is working correctly.
+The service deployments confirm that the cluster foundation is working for the next project steps.
 
 ---

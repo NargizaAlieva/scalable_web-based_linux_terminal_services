@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The CI/CD foundation gives the team a shared starting point for validation, image builds and Kubernetes deployment steps in Gitea Actions. It is intentionally small so each team member can extend it for their own layer.
+The CI/CD foundation gives the team a shared starting point for validation, image builds and Kubernetes deployment steps in Gitea Actions. It is kept small so each team member can extend it for their own layer.
 
 ## Files
 
