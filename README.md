@@ -108,7 +108,7 @@ tests/
 
 Project documentation is organized by architecture layer and responsibility area.
 
-- [AI usage documentation](docs/ai-usage.md)
+- [AI usage documentation](docs/mounir/ai-usage.md)
 
 ### Cluster Foundation and Deployment Standards
 
