@@ -125,7 +125,9 @@ Project documentation is organized by architecture layer and responsibility area
 
 ## AI Usage
 
-AI tools were used as support during development, mainly for first drafts, debugging help and documentation structure. The final files were reviewed, adjusted and tested manually before being committed. More details are documented in [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md).
+The AI usage documentation linked here describes only Mounir Smai's own contribution. For his work, AI tools were used as support for first drafts, debugging help and documentation structure. The final files were reviewed, adjusted and tested manually before being committed.
+
+Other team members are responsible for documenting their own AI usage separately if they used AI. More details about Mounir's usage are documented in [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md).
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
 
