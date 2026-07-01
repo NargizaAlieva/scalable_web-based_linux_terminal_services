@@ -108,7 +108,7 @@ For the complete reproducible Debian 13 deployment flow, see:
 
 For the Mounir grading evidence matrix, see:
 
-- `docs/mounir/mounir-requirements-matrix.md`
+- `docs/mounir/requirements-matrix.md`
 
 ## Repository Structure
 

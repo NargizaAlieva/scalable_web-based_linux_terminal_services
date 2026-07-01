@@ -186,20 +186,16 @@ Use the endpoint output to check whether Services actually select pods. For exam
 
 ## Initialize Guacamole Database When Required
 
-The SQL files are located in the `sql/` directory. This was corrected because the deployment instructions previously referred to SQL files under `k8s/db/postgres/`, which does not match the repository layout.
+The SQL files are located in the `sql/` directory. The current deployment should use the helper script because it discovers the active PostgreSQL primary, reads the password from the Kubernetes Secret and safely reapplies the project setup.
 
 ```bash
-kubectl get pods -n db
-kubectl exec -i -n db <postgres-pod> -- psql -U postgres_user -d guacamole_db < sql/guacamole-initdb.sql
-kubectl exec -i -n db <postgres-pod> -- psql -U postgres_user -d guacamole_db < sql/guacamole-demo-data.sql
+bash scripts/setup/init-guacamole-db.sh
 ```
-
-Replace `<postgres-pod>` with the active PostgreSQL pod.
 
 Expected result:
 
-- Guacamole tables are created.
-- Demo connection data is inserted when required for manual integration tests.
+- Guacamole tables exist.
+- Project connection settings are applied or updated.
 
 ## Run Mounir Validation Scripts
 
