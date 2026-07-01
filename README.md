@@ -232,8 +232,8 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main
 # mapped (see infra/kind-cluster.yaml). Without this, the controller can
 # be scheduled onto a worker node and keycloak.local/hello.local will
 # accept TCP connections but return no HTTP response.
-kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=json \
-  -p='[{"op":"add","path":"/spec/template/spec/nodeSelector/ingress-ready","value":"true"}]'
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=merge \
+  -p '{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}'
 kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
 
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
@@ -250,8 +250,8 @@ The Kubernetes manifests use local images in kind. Build and load the Debian des
 docker build -t debian-xfce-xrdp:latest backend/debian
 kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
 
-docker build -t user-sync:latest backend/user-sync/
-kind load docker-image user-sync:latest --name group7-cluster
+docker build -t user-sync:1.0 backend/user-sync/
+kind load docker-image user-sync:1.0 --name group7-cluster
 ```
 
 Build and load the desktop backend image as well:
@@ -264,6 +264,25 @@ kind load docker-image desktop:1.0 --name group7-cluster
 Expected result:
 
 - kind can start backend pods without `ImagePullBackOff`.
+
+Build and load the Debian 13 based Keycloak and PostgreSQL images. Both are
+built from the official upstream distributions (Keycloak's GitHub release
+tarball, Debian's `postgresql` package) rather than the upstream containers,
+per the assignment's requirement to build custom images on Debian 13:
+
+```bash
+docker build -t keycloak-debian13:26.6.3 backend/keycloak/
+kind load docker-image keycloak-debian13:26.6.3 --name group7-cluster
+
+docker build -t postgres-debian13:17.2 backend/postgres/
+kind load docker-image postgres-debian13:17.2 --name group7-cluster
+```
+
+Both images were tested in isolation before being wired into the production
+manifests: Keycloak for clustering, health probes and OIDC login; PostgreSQL
+for bootstrap, 3-way replication, failover, WAL archiving and backup/restore
+against MinIO. MinIO itself intentionally keeps the official `minio/minio`
+image, since it is not a mandatory Debian 13 component for this topic.
 
 ### 6. Deploy Kubernetes Resources
 

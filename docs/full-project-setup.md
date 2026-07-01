@@ -81,8 +81,23 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main
 # mapped (see infra/kind-cluster.yaml). Without this, the controller can
 # be scheduled onto a worker node and keycloak.local/hello.local will
 # accept TCP connections but return no HTTP response.
-kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=json \
-  -p='[{"op":"add","path":"/spec/template/spec/nodeSelector/ingress-ready","value":"true"}]'
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=merge -p '{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}'
+
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+```
+
+When running this step from PowerShell instead of Git Bash, use a patch file.
+Inline JSON can lose its quotation marks while PowerShell passes it to
+`kubectl`:
+
+```powershell
+$patch = @'
+{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}
+'@
+
+$patch | Set-Content "$env:TEMP\ingress-nodeselector-patch.json" -Encoding ascii
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=merge --patch-file "$env:TEMP\ingress-nodeselector-patch.json"
+Remove-Item "$env:TEMP\ingress-nodeselector-patch.json"
 
 kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
 ```
@@ -123,15 +138,24 @@ kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 
 ## 6. Build and load local images
 
-Only the two locally developed images used by the production Kustomization need
-to be built.
+Build the locally developed images used by the production Kustomization,
+plus the Debian 13 based Keycloak and PostgreSQL images. Keycloak and
+PostgreSQL are built from their official upstream distributions (Keycloak's
+GitHub release tarball, Debian's `postgresql` package) instead of the
+upstream containers, per the assignment's requirement to build custom
+images on Debian 13. MinIO intentionally keeps the official `minio/minio`
+image, since it is not a mandatory Debian 13 component for this topic.
 
 ```bash
 docker build -t desktop:1.0 backend/desktop
-docker build -t user-sync:latest backend/user-sync
+docker build -t user-sync:1.0 backend/user-sync
+docker build -t keycloak-debian13:26.6.3 backend/keycloak
+docker build -t postgres-debian13:17.2 backend/postgres
 
 kind load docker-image desktop:1.0 --name group7-cluster
-kind load docker-image user-sync:latest --name group7-cluster
+kind load docker-image user-sync:1.0 --name group7-cluster
+kind load docker-image keycloak-debian13:26.6.3 --name group7-cluster
+kind load docker-image postgres-debian13:17.2 --name group7-cluster
 ```
 
 Verify that kind contains the images:
@@ -469,9 +493,13 @@ Start Docker Desktop/Linux Docker Engine before using kind.
 
 ```bash
 kind load docker-image desktop:1.0 --name group7-cluster
-kind load docker-image user-sync:latest --name group7-cluster
+kind load docker-image user-sync:1.0 --name group7-cluster
+kind load docker-image keycloak-debian13:26.6.3 --name group7-cluster
+kind load docker-image postgres-debian13:17.2 --name group7-cluster
 kubectl delete pod -n backend -l app=desktop
 kubectl delete pod -n auth -l app=user-sync
+kubectl delete pod -n auth -l app=keycloak
+kubectl delete pod -n db -l cnpg.io/cluster=postgres-cluster
 ```
 
 ### Guacamole reports database errors
