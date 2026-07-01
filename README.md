@@ -27,11 +27,11 @@ The project work was split by architecture layer. GitLab links are still to be f
 
 | Name | GitLab | Responsibilities |
 | --- | --- | --- |
-| Mounir Smai | to be filled by each member | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
-| Fabiola Cabrelle Simo Fodjo | to be filled by each member | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
-| Altynai Munduzbaeva | to be filled by each member | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
-| Zhanetta Tynymbekova | to be filled by each member | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
-| Nargiza Alieva | to be filled by each member | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
+| Mounir Smai | [Mounir Smai](https://gitlab.hof-university.de/Nirocode) | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
+| Fabiola Cabrelle Simo Fodjo | [Fabiola Cabrelle Simo Fodjo](https://gitlab.hof-university.de/fsimofodjo) | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
+| Altynai Munduzbaeva | [Altynai Munduzbaeva](https://gitlab.hof-university.de/amunduzbaeva) | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
+| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.hof-university.de/Zhanetta) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
+| Nargiza Alieva | [Nargiza Alieva](https://gitlab.hof-university.de/nalieva) | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
 
 ## Technology Stack
 
