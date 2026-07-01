@@ -537,3 +537,32 @@ All application components were running successfully:
 ✅ Access instructions documented
 
 ✅ Entry layer fully documented
+
+
+
+
+## Final Update – OpenID and AI Usage
+
+During final testing, an OpenID Connect issue between Guacamole and Keycloak was identified. Guacamole rejected the authentication token because the issuer URL did not match the issuer returned by Keycloak.
+
+The issue was caused by a mismatch between HTTP and HTTPS in the OpenID issuer configuration.
+
+The Guacamole OpenID configuration was updated so that the issuer and authorization endpoint match the Keycloak HTTPS issuer.
+
+After this correction, login with `testuser / test123` worked successfully and the XFCE Desktop was accessible through Guacamole.
+
+
+
+
+### Use of Artificial Intelligence
+
+AI tool used: ChatGPT by OpenAI.
+
+ChatGPT was used as a technical assistant for:
+- analyzing Kubernetes, Docker, Keycloak and Guacamole logs;
+- understanding CloudNativePG and PostgreSQL errors;
+- identifying the OpenID issuer mismatch;
+- troubleshooting the Guacamole authentication flow;
+- improving the structure of the documentation.
+
+All commands were executed and verified manually by me. The final browser tests were also performed manually.
