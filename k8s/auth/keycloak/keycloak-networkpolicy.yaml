@@ -41,6 +41,11 @@ spec:
       ports:
         - port: 7800
           protocol: TCP
+        # JGroups FD_SOCK2 failure detection uses a second ephemeral-ish
+        # port distinct from the main cluster port. Confirmed listening
+        # inside the Keycloak pod via /proc/net/tcp6.
+        - port: 57800
+          protocol: TCP
     - from:
         - namespaceSelector:
             matchLabels:
