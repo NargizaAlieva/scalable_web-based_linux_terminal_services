@@ -23,15 +23,15 @@ The system is split into a few main components:
 
 ## Team Members
 
-The project work was split by architecture layer. GitLab links are placeholders and can be replaced with the final profile URLs.
+The project work was split by architecture layer. GitLab links are still to be filled by each member before final submission.
 
 | Name | GitLab | Responsibilities |
 | --- | --- | --- |
-| Mounir Smai | [Mounir Smai](https://gitlab.example.com/USERNAME) | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
-| Fabiola Cabrelle Simo Fodjo | [Fabiola Cabrelle Simo Fodjo](https://gitlab.example.com/USERNAME) | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
-| Altynai Munduzbaeva | [Altynai Munduzbaeva](https://gitlab.example.com/USERNAME) | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
-| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.example.com/USERNAME) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
-| Nargiza Alieva | [Nargiza Alieva](https://gitlab.example.com/USERNAME) | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
+| Mounir Smai | to be filled by each member | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
+| Fabiola Cabrelle Simo Fodjo | to be filled by each member | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
+| Altynai Munduzbaeva | to be filled by each member | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
+| Zhanetta Tynymbekova | to be filled by each member | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
+| Nargiza Alieva | to be filled by each member | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
 
 ## Technology Stack
 
@@ -122,6 +122,10 @@ Short explanation:
 Project documentation is organized by architecture layer and responsibility area.
 
 - [AI usage documentation](docs/mounir/ai-usage.md)
+
+## AI Usage
+
+AI tools were used as support during development, mainly for first drafts, debugging help and documentation structure. The final files were reviewed, adjusted and tested manually before being committed. More details are documented in [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md).
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
 
@@ -418,6 +422,16 @@ Testing overview:
 - `scripts/cluster-test.sh` checks scaling and pod replacement behavior.
 - `tests/desktop/test-desktop.sh` checks the desktop backend.
 - `tests/guacamole/test-guacamole.sh` checks the Guacamole layer.
+
+## Person 1 Grading Evidence
+
+The main Person 1 evidence is in these areas:
+
+- Docker Compose development environment: `docker-compose.yml` and [docs/mounir/docker-compose-development.md](docs/mounir/docker-compose-development.md)
+- Gitea platform manifests: `k8s/devops/gitea/`
+- CI/CD workflow foundation: `.gitea/workflows/validate.yaml` and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md)
+- Validation scripts: `scripts/smoke-test.sh`, `scripts/dns-test.sh` and `scripts/cluster-test.sh`
+- AI usage documentation: [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md)
 
 ## Docker Compose Development
 
