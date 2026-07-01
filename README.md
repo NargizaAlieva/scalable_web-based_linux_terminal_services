@@ -121,7 +121,8 @@ Short explanation:
 
 Project documentation is organized by architecture layer and responsibility area.
 
-- [AI usage documentation](docs/mounir/ai-usage.md)
+- [AI usage documentation (Mounir Smai)](docs/mounir/ai-usage.md)
+- [AI usage documentation (Nargiza Alieva)](docs/nargiza/ai-usage.md)
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
 
@@ -161,10 +162,14 @@ Project documentation is organized by architecture layer and responsibility area
 ### Identity, Database and Persistence (Nargiza Alieva)
 
 - [Nargiza deployment documentation](docs/nargiza/deployment.md)
-- [Nargiza setup documentation](docs/nargiza/setup.md)
-- [Nargiza structure documentation](docs/nargiza/structure.md)
-- [Nargiza testing documentation](docs/nargiza/testing.md)
-- [PostgreSQL recovery test](docs/nargiza/recovery.md)
+- [Nargiza authentication setup documentation](docs/nargiza/auth/setup.md)
+- [Nargiza authentication structure documentation](docs/nargiza/auth/structure.md)
+- [Nargiza authentication testing documentation](docs/nargiza/auth/testing.md)
+- [Automatic user provisioning workflow](docs/nargiza/user-sync-workflow.md)
+- [Nargiza database setup documentation](docs/nargiza/db/setup.md)
+- [Nargiza database structure documentation](docs/nargiza/db/structure.md)
+- [Nargiza database testing documentation](docs/nargiza/db/testing.md)
+- [PostgreSQL recovery test](docs/nargiza/db/recovery.md)
 
 ### Integration Flow
 
