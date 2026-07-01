@@ -110,9 +110,9 @@ Project documentation is organized by architecture layer and responsibility area
 
 - [AI usage documentation](docs/mounir/ai-usage.md)
 
-### Cluster Foundation and Deployment Standards
+### Cluster Foundation and Deployment Standards ([Mounir Smai]())
 
-- [Mounir requirements matrix](docs/mounir/mounir-requirements-matrix.md)
+- [Requirements matrix](docs/mounir/requirements-matrix.md)
 - [Reproducible Debian 13 deployment guide](docs/mounir/reproducible-debian13-deployment.md)
 - [Cluster setup documentation](docs/mounir/setup.md)
 - [Deployment standards](docs/mounir/deployment.md)
@@ -122,21 +122,21 @@ Project documentation is organized by architecture layer and responsibility area
 - [Gitea platform documentation](docs/mounir/gitea-platform.md)
 - [Gitea Actions CI/CD foundation](docs/mounir/cicd-foundation.md)
 
-### Ingress and External Access
+### Ingress and External Access (Fabiola Cabrelle Simo Fodjo)
 
 - [Faby deployment documentation](docs/faby/deployment.md)
 - [Faby setup documentation](docs/faby/setup.md)
 - [Faby testing documentation](docs/faby/testing.md)
 - [Faby installation notes](docs/faby/installation.md)
 
-### Guacamole Access Layer
+### Guacamole Access Layer (Altynai Munduzbaeva)
 
 - [Altynai deployment documentation](docs/altynai/deployment.md)
 - [Altynai setup documentation](docs/altynai/setup.md)
 - [Altynai structure documentation](docs/altynai/structure.md)
 - [Altynai testing documentation](docs/altynai/testing.md)
 
-### Desktop Backend Layer
+### Desktop Backend Layer (Zhanetta Tynymbekova)
 
 - [Zhanetta deployment documentation](docs/zhanetta/deployment.md)
 - [Zhanetta setup documentation](docs/zhanetta/setup.md)
@@ -145,7 +145,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
 - [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
 
-### Identity, Database and Persistence
+### Identity, Database and Persistence (Nargiza Alieva)
 
 - [Nargiza deployment documentation](docs/nargiza/deployment.md)
 - [Nargiza setup documentation](docs/nargiza/setup.md)
