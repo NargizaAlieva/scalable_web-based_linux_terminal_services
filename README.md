@@ -13,25 +13,25 @@ The system is designed for:
 
 ## Architecture
 
-The system consists of the following layers:
+The system is split into a few main components:
 
-- Ingress layer: NGINX Ingress Controller and routing resources
-- Guacamole layer: Apache Guacamole and guacd
-- Authentication layer: Keycloak
-- Database layer: PostgreSQL via CloudNativePG
-- Backend layer: Debian 13, XFCE and xrdp desktop containers
+- Ingress layer: NGINX Ingress Controller routes browser traffic into the cluster.
+- Guacamole layer: Apache Guacamole provides the browser UI, and guacd handles the remote desktop proxy connection.
+- Authentication layer: Keycloak manages login and OpenID Connect authentication.
+- Database layer: PostgreSQL via CloudNativePG stores Keycloak and Guacamole data.
+- Backend layer: Debian 13 desktop containers provide XFCE and xrdp sessions.
 
-## Team Responsibilities
+## Team Members
 
-The project is divided into architectural layers with dedicated ownership. Each layer is documented separately and integrated through Kubernetes Services, DNS-based service discovery and shared deployment standards.
+The project work was split by architecture layer. GitLab links are placeholders and can be replaced with the final profile URLs.
 
-| Contributor | Responsibility Area | Key Contributions |
+| Name | GitLab | Responsibilities |
 | --- | --- | --- |
-| Mounir | Cluster foundation and deployment standards | Multi-node kind cluster, namespaces, reusable Deployment/Service templates, labels/selectors, DNS validation, cluster-level test scripts and reproducibility documentation. |
-| Faby | Ingress, load balancing and external access | NGINX Ingress concepts, routing configuration, Guacamole browser route, ingress access tests and load-balancing documentation. |
-| Altynai | Guacamole layer and session access integration | Guacamole and guacd deployment documentation, browser access flow, Keycloak/OIDC integration, PostgreSQL-backed permissions and desktop backend connectivity. |
-| Zhanetta | Desktop backend and runtime environment | Debian 13 desktop container, XFCE, xrdp, Kubernetes desktop Deployment/Service, Guacamole RDP integration, scaling and recovery validation. |
-| Nargiza | Identity, database and persistence | Keycloak, PostgreSQL, database schema/validation, persistence concepts, authentication flow and Keycloak-Guacamole integration documentation. |
+| Mounir Smai | [Mounir Smai](https://gitlab.example.com/USERNAME) | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
+| Fabiola Cabrelle Simo Fodjo | [Fabiola Cabrelle Simo Fodjo](https://gitlab.example.com/USERNAME) | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
+| Altynai Munduzbaeva | [Altynai Munduzbaeva](https://gitlab.example.com/USERNAME) | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
+| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.example.com/USERNAME) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
+| Nargiza Alieva | [Nargiza Alieva](https://gitlab.example.com/USERNAME) | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
 
 ## Technology Stack
 
@@ -57,6 +57,8 @@ The project is intended to run on the official target environment:
 The commands below are written for a fresh Debian 13 amd64 installation. They may also work on macOS or other Linux distributions, but Debian 13 is the reference environment for grading.
 
 ## Repository Structure
+
+Important repository folders:
 
 ```text
 infra/
@@ -104,13 +106,24 @@ tests/
     test-guacamole.sh
 ```
 
+Short explanation:
+
+- `infra/` contains the kind cluster configuration.
+- `k8s/` contains Kubernetes manifests, grouped by system layer.
+- `backend/` contains desktop images and helper services such as user sync.
+- `docker/` contains local development files used by Docker Compose.
+- `sql/` contains Guacamole database initialization and setup SQL.
+- `scripts/` contains cluster setup and validation scripts.
+- `tests/` contains component-level test scripts.
+- `docs/` contains team documentation and setup notes.
+
 ## Documentation
 
 Project documentation is organized by architecture layer and responsibility area.
 
 - [AI usage documentation](docs/mounir/ai-usage.md)
 
-### Cluster Foundation and Deployment Standards ([Mounir Smai](https://gitlab.hof-university.de/Nirocode))
+### Cluster Foundation and Deployment Standards (Mounir Smai)
 
 - [Requirements matrix](docs/mounir/requirements-matrix.md)
 - [Reproducible Debian 13 deployment guide](docs/mounir/reproducible-debian13-deployment.md)
@@ -122,21 +135,21 @@ Project documentation is organized by architecture layer and responsibility area
 - [Gitea platform documentation](docs/mounir/gitea-platform.md)
 - [Gitea Actions CI/CD foundation](docs/mounir/cicd-foundation.md)
 
-### Ingress and External Access ([Fabiola Cabrelle Simo Fodjo](https://gitlab.hof-university.de/fsimofodjo))
+### Ingress and External Access (Fabiola Cabrelle Simo Fodjo)
 
 - [Faby deployment documentation](docs/faby/deployment.md)
 - [Faby setup documentation](docs/faby/setup.md)
 - [Faby testing documentation](docs/faby/testing.md)
 - [Faby installation notes](docs/faby/installation.md)
 
-### Guacamole Access Layer ([Altynai Munduzbaeva](https://gitlab.hof-university.de/amunduzbaeva))
+### Guacamole Access Layer (Altynai Munduzbaeva)
 
 - [Altynai deployment documentation](docs/altynai/deployment.md)
 - [Altynai setup documentation](docs/altynai/setup.md)
 - [Altynai structure documentation](docs/altynai/structure.md)
 - [Altynai testing documentation](docs/altynai/testing.md)
 
-### Desktop Backend Layer ([Zhanetta Tynymbekova](https://gitlab.hof-university.de/Zhanetta))
+### Desktop Backend Layer (Zhanetta Tynymbekova)
 
 - [Zhanetta deployment documentation](docs/zhanetta/deployment.md)
 - [Zhanetta setup documentation](docs/zhanetta/setup.md)
@@ -145,7 +158,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
 - [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
 
-### Identity, Database and Persistence ([Nargiza Alieva](https://gitlab.hof-university.de/nalieva))
+### Identity, Database and Persistence (Nargiza Alieva)
 
 - [Nargiza deployment documentation](docs/nargiza/deployment.md)
 - [Nargiza setup documentation](docs/nargiza/setup.md)
@@ -169,6 +182,16 @@ Internal communication is based on Kubernetes Services and DNS names. The shared
 ## Quick Start on Debian 13
 
 For complete tool installation and reproducibility details, see [docs/mounir/reproducible-debian13-deployment.md](docs/mounir/reproducible-debian13-deployment.md).
+
+Installation and deployment overview:
+
+1. Install Docker, kubectl and kind.
+2. Create the local multi-node kind cluster.
+3. Create the project namespaces.
+4. Install required cluster components such as CloudNativePG, NGINX Ingress and Metrics Server.
+5. Build and load local desktop images into kind.
+6. Create project secrets and apply the Kubernetes manifests.
+7. Run the validation scripts.
 
 ### 1. Verify Required Tools
 
@@ -267,6 +290,14 @@ Expected result:
 
 ### 6. Deploy Kubernetes Resources
 
+Deployment is done through the production Kustomization in `k8s/`. The main dependency order is:
+
+- cluster and namespaces first
+- CloudNativePG before PostgreSQL resources
+- local backend images before backend deployments
+- secrets before application pods
+- database initialization after PostgreSQL is ready
+
 Create or reconcile all project Secrets. Existing values are preserved;
 missing values are generated without being printed. Values may be supplied
 through the environment when deterministic credentials are required:
@@ -345,6 +376,8 @@ kubectl rollout restart deployment user-sync -n auth
 
 ### 7. Run Project Validation
 
+The validation scripts give a quick check that the cluster foundation and main services are usable after deployment.
+
 ```bash
 ./scripts/smoke-test.sh
 ./scripts/dns-test.sh
@@ -358,6 +391,14 @@ Expected result:
 - required services have endpoints after deployment
 - Kubernetes DNS resolves internal service names
 - pod restart behavior and scaling behavior can be validated
+
+Testing overview:
+
+- `scripts/smoke-test.sh` checks namespaces, nodes and service endpoints.
+- `scripts/dns-test.sh` checks internal Kubernetes DNS names.
+- `scripts/cluster-test.sh` checks scaling and pod replacement behavior.
+- `tests/desktop/test-desktop.sh` checks the desktop backend.
+- `tests/guacamole/test-guacamole.sh` checks the Guacamole layer.
 
 ## Docker Compose Development
 
