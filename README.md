@@ -124,7 +124,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Mounir AI usage documentation](docs/mounir/ai-usage.md)
 - [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
 
-## AI Usage
+### AI Usage
 
 The AI usage documentation linked here describes only Mounir Smai's own contribution. For his work, AI tools were used as support for first drafts, debugging help and documentation structure. The final files were reviewed, adjusted and tested manually before being committed.
 
