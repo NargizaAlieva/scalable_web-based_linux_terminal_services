@@ -110,7 +110,7 @@ Project documentation is organized by architecture layer and responsibility area
 
 - [AI usage documentation](docs/mounir/ai-usage.md)
 
-### Cluster Foundation and Deployment Standards ([Mounir Smai]())
+### Cluster Foundation and Deployment Standards ([Mounir Smai](https://gitlab.hof-university.de/Nirocode))
 
 - [Requirements matrix](docs/mounir/requirements-matrix.md)
 - [Reproducible Debian 13 deployment guide](docs/mounir/reproducible-debian13-deployment.md)
@@ -122,21 +122,21 @@ Project documentation is organized by architecture layer and responsibility area
 - [Gitea platform documentation](docs/mounir/gitea-platform.md)
 - [Gitea Actions CI/CD foundation](docs/mounir/cicd-foundation.md)
 
-### Ingress and External Access (Fabiola Cabrelle Simo Fodjo)
+### Ingress and External Access ([Fabiola Cabrelle Simo Fodjo](https://gitlab.hof-university.de/fsimofodjo))
 
 - [Faby deployment documentation](docs/faby/deployment.md)
 - [Faby setup documentation](docs/faby/setup.md)
 - [Faby testing documentation](docs/faby/testing.md)
 - [Faby installation notes](docs/faby/installation.md)
 
-### Guacamole Access Layer (Altynai Munduzbaeva)
+### Guacamole Access Layer ([Altynai Munduzbaeva](https://gitlab.hof-university.de/amunduzbaeva))
 
 - [Altynai deployment documentation](docs/altynai/deployment.md)
 - [Altynai setup documentation](docs/altynai/setup.md)
 - [Altynai structure documentation](docs/altynai/structure.md)
 - [Altynai testing documentation](docs/altynai/testing.md)
 
-### Desktop Backend Layer (Zhanetta Tynymbekova)
+### Desktop Backend Layer ([Zhanetta Tynymbekova](https://gitlab.hof-university.de/Zhanetta))
 
 - [Zhanetta deployment documentation](docs/zhanetta/deployment.md)
 - [Zhanetta setup documentation](docs/zhanetta/setup.md)
@@ -145,7 +145,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
 - [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
 
-### Identity, Database and Persistence (Nargiza Alieva)
+### Identity, Database and Persistence ([Nargiza Alieva](https://gitlab.hof-university.de/nalieva))
 
 - [Nargiza deployment documentation](docs/nargiza/deployment.md)
 - [Nargiza setup documentation](docs/nargiza/setup.md)
