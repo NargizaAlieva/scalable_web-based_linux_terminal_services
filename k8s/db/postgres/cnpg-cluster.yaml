@@ -9,6 +9,7 @@ metadata:
     tier: db
 spec:
   instances: 3
+  imageName: postgres-debian13:17.2
 
   bootstrap:
     initdb:

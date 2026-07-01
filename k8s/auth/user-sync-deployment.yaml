@@ -22,7 +22,7 @@ spec:
       serviceAccountName: user-sync-sa
       containers:
         - name: sync
-          image: user-sync:latest
+          image: user-sync:1.0
           imagePullPolicy: IfNotPresent
           env:
             - name: KC_ADMIN

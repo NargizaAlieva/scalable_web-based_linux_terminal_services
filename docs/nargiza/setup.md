@@ -660,13 +660,13 @@ reduces the provisioning delay from up to 60 seconds to 30 seconds.
 ## Build the Docker Image
 
 ```bash
-docker build -t user-sync:latest backend/user-sync/
+docker build -t user-sync:1.0 backend/user-sync/
 ```
 
 Load the image into the kind cluster:
 
 ```bash
-kind load docker-image user-sync:latest --name group7-cluster
+kind load docker-image user-sync:1.0 --name group7-cluster
 ```
 
 ---

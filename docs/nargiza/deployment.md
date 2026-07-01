@@ -709,7 +709,7 @@ Invalid usernames are skipped. Each step includes error handling and logging.
 
 The service runs as a single-replica Deployment in the `auth` namespace:
 
-- **Image:** `user-sync:latest` with `imagePullPolicy: IfNotPresent`
+- **Image:** `user-sync:1.0` with `imagePullPolicy: IfNotPresent`
 - **Credentials:** injected from `keycloak-secret` and `guacamole-db-secret`
 - **ServiceAccount:** `user-sync-sa` with RBAC permissions to list pods and
   exec into them in the `backend` namespace
@@ -719,8 +719,8 @@ The service runs as a single-replica Deployment in the `auth` namespace:
 ## Build and Load
 
 ```bash
-docker build -t user-sync:latest backend/user-sync/
-kind load docker-image user-sync:latest --name group7-cluster
+docker build -t user-sync:1.0 backend/user-sync/
+kind load docker-image user-sync:1.0 --name group7-cluster
 kubectl apply -f k8s/auth/user-sync-rbac.yaml
 kubectl apply -f k8s/auth/user-sync-deployment.yaml
 ```
