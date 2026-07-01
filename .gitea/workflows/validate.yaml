@@ -51,7 +51,7 @@ jobs:
           test -f scripts/dns-test.sh
           test -f scripts/cluster-test.sh
           test -f docs/mounir/reproducible-debian13-deployment.md
-          test -f docs/mounir/mounir-requirements-matrix.md
+          test -f docs/mounir/requirements-matrix.md
           test -f docker-compose.yml
           test -f docs/mounir/docker-compose-development.md
           test -f docs/mounir/gitea-platform.md
