@@ -121,11 +121,14 @@ Short explanation:
 
 Project documentation is organized by architecture layer and responsibility area.
 
-- [AI usage documentation](docs/mounir/ai-usage.md)
+- [Mounir AI usage documentation](docs/mounir/ai-usage.md)
+- [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
 
 ## AI Usage
 
 The AI usage documentation linked here describes only Mounir Smai's own contribution. For his work, AI tools were used as support for first drafts, debugging help and documentation structure. The final files were reviewed, adjusted and tested manually before being committed.
+
+Faby also documented her own AI usage in [docs/faby/testing.md](docs/faby/testing.md#use-of-artificial-intelligence). She used ChatGPT by OpenAI as a technical assistant for log analysis, Kubernetes, Docker, Keycloak and Guacamole troubleshooting, OpenID issuer debugging and documentation structure. Her commands and final browser tests were verified manually.
 
 Other team members are responsible for documenting their own AI usage separately if they used AI. More details about Mounir's usage are documented in [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md).
 
