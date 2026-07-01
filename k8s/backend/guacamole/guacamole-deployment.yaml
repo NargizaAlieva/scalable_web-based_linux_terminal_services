@@ -104,11 +104,11 @@ spec:
                   key: OPENID_CLIENT_SECRET
 
             - name: OPENID_AUTHORIZATION_ENDPOINT
-              value: "https://keycloak.local/auth/realms/group7/protocol/openid-connect/auth"
+              value: "http://keycloak.local/auth/realms/group7/protocol/openid-connect/auth"
             - name: OPENID_JWKS_ENDPOINT
               value: "http://keycloak-service.auth.svc.cluster.local:8080/auth/realms/group7/protocol/openid-connect/certs"
             - name: OPENID_ISSUER
-              value: "https://keycloak.local/auth/realms/group7"
+              value: "http://keycloak.local/auth/realms/group7"
             - name: OPENID_REDIRECT_URI
               value: "http://hello.local/guacamole/"
             - name: OPENID_USERNAME_CLAIM_TYPE

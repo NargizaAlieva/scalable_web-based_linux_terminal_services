@@ -30,7 +30,8 @@ spec:
               app: keycloak
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:26.6.3
+          image: keycloak-debian13:26.6.3
+          imagePullPolicy: IfNotPresent
           args:
             - start
             - --import-realm
@@ -80,6 +81,15 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: KC_DB_PASSWORD
+
+            - name: KC_DB_POOL_INITIAL_SIZE
+              value: "10"
+
+            - name: KC_DB_POOL_MIN_SIZE
+              value: "10"
+
+            - name: KC_DB_POOL_MAX_SIZE
+              value: "10"
 
             - name: KC_CACHE
               value: ispn
