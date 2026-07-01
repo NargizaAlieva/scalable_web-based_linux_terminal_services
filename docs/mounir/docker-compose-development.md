@@ -54,6 +54,14 @@ docker compose ps
 docker compose logs guacamole
 ```
 
+Expected result for `docker compose ps`:
+
+- `postgres`, `keycloak`, `guacd`, `desktop` and `guacamole` are listed
+- the services are running or healthy after startup has finished
+- Guacamole is published on `localhost:8080`
+- Keycloak is published on `localhost:8081`
+- the desktop RDP port is published on `localhost:3389`
+
 Access points:
 
 - Guacamole: `http://localhost:8080/guacamole/`
@@ -77,3 +85,29 @@ docker compose down -v
 - The Postgres init wrapper creates `guacamole_db` and loads `sql/guacamole-initdb.sql` and `sql/guacamole-setup.sql`.
 - The desktop container is built from `backend/desktop/Dockerfile`, matching the current desktop backend path in the repository.
 - If the Guacamole login redirects to Keycloak but returns an OIDC error, check that `GUACAMOLE_OIDC_CLIENT_SECRET` matches the Keycloak client secret.
+
+## Troubleshooting
+
+If containers do not start, check the container status and logs first:
+
+```bash
+docker compose ps
+docker compose logs <service-name>
+```
+
+If there is a port conflict, another local service may already use `8080`, `8081` or `3389`. Stop the other service or change the local port mapping in `docker-compose.yml` for local testing.
+
+If environment values are missing, create `.env` from `.env.example` and fill in the local placeholder values:
+
+```bash
+cp .env.example .env
+```
+
+If Guacamole redirects to Keycloak but login fails, check that the local Keycloak realm was imported into a fresh database and that `GUACAMOLE_OIDC_CLIENT_SECRET` matches the client secret. When testing a changed realm locally, recreate the development volume:
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
+If Keycloak is reachable from the browser but Guacamole still reports an OIDC error, check the local URLs in `docker-compose.yml`. Browser-facing URLs use `localhost:8081`, while container-to-container URLs use the Docker service name `keycloak`.

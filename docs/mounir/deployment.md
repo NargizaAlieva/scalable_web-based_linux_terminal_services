@@ -1,587 +1,186 @@
-# Deployment Instruction (Week 1)
+# Cluster Deployment Standards
 
-## Overview
+## Purpose
 
-This document describes how to deploy resources into the Kubernetes cluster.
+This document explains the deployment standards used for the shared Kubernetes foundation. It focuses on the parts maintained by Mounir: namespaces, base templates, deployment order, validation commands and the general rules that team services should follow.
 
-Cluster foundation and deployment standards were implemented and documented by Mounir.
+For the full clean Debian 13 setup, use `docs/mounir/reproducible-debian13-deployment.md`.
 
----
+## Deployment Order
 
-## Cluster Startup
+Apply resources in dependency order:
 
-Ensure the cluster is running:
+1. Create or verify the kind cluster.
+2. Apply project namespaces.
+3. Install required cluster components such as CloudNativePG, NGINX Ingress and Metrics Server.
+4. Build and load local backend images into kind.
+5. Create or reconcile Kubernetes Secrets.
+6. Apply the production Kustomization.
+7. Initialize or reconcile the Guacamole database.
+8. Run the validation scripts.
 
----
+The order matters because some manifests depend on operators, local images or Secrets that must exist before the application pods can start.
 
-## Apply Namespace Configuration
+## Namespaces
+
+Project namespaces are defined in:
+
+```text
+k8s/namespaces.yaml
+```
+
+Apply them with:
+
 ```bash
 kubectl apply -f k8s/namespaces.yaml
+kubectl get namespaces ingress backend auth db gitea
 ```
 
----
+Namespace usage:
 
-## Deployment Workflow
-1. Create ConfigMap (if needed)
-2. Create Secret (if needed)
-3. Apply Deployment
-4. Apply Service
+- `ingress` for ingress-related resources
+- `backend` for Guacamole, guacd and desktop backend services
+- `auth` for authentication services
+- `db` for database and backup services
+- `gitea` for the local Git, CI/CD and registry platform
 
----
+## Base Templates
 
-## Example Deployment Command
-```bash
-kubectl apply -f deployment.yaml
-kubectl apply -f service.yaml
+The shared templates are:
+
+```text
+k8s/base/templates/deployment.yaml
+k8s/base/templates/service.yaml
 ```
 
----
+New team services should start from these templates when possible. Replace the placeholder values for:
 
-## Verify Deployment
-```bash
-kubectl get pods -n <namespace>
-kubectl get services -n <namespace>
-```
+- `APP_NAME`
+- `NAMESPACE`
+- `IMAGE_NAME:TAG`
+- `CONTAINER_PORT`
+- `SERVICE_PORT`
+- `TIER`
 
----
+## Naming and Labels
 
-## Naming Conventions
-- Deployment: <app>-deployment
-- Service: <app>-service
+Use consistent names:
 
----
+- Deployment: `<app>-deployment`
+- Service: `<app>-service`, except established service names such as `guacd`
+- ConfigMap: `<app>-config`
+- Secret: `<app>-secret`
 
-## Labels
+Use these labels on project resources:
+
 ```yaml
 app: <app-name>
-tier: <frontend|backend|db>
+tier: <frontend|backend|db|auth|ingress|devops>
 project: group7
 ```
 
----
+Services must select pods through stable labels. Do not use pod IPs directly.
 
-## Notes
-- All services must use Kubernetes DNS
-- No direct IP usage
-- Use ConfigMaps and Secrets for configuration
+## Configuration Rules
 
----
+- Use ConfigMaps for non-sensitive configuration.
+- Use Secrets for passwords, tokens and client secrets.
+- Do not hardcode credentials in Deployment manifests.
+- Use Kubernetes Service names and DNS for internal communication.
+- Define resource requests and limits for application containers.
 
-# Week 2 - Deployment Standards
+## Production Deployment
 
-## Using the Templates
-
-All services must be deployed using the provided templates.
-
-Steps:
-
-1. Copy the base template:
-```bash
-cp k8s/base/templates/deployment.yaml <your-service>/deployment.yaml
-cp k8s/base/templates/service.yaml <your-service>/service.yaml
-```
-
-2. Replace placeholders:
-
-- APP_Name
-- NAMESPACE
-- IMAGE_NAME
-- PORT
-- TIER
-
----
-
-## Applying Resources
-```bash
-kubectl apply -f deployment.yaml
-kubectl apply -f service.yaml
-```
-
----
-
-## Namespace Usage
-
-- ingress -> ingress controller
-- backend -> Guacamole and desktop containers
-- auth -> authentication services
-- db -> database services
-
----
-
-## Best Practices
-
-- Always use labels consistently
-- Do not hardcode credentials
-- Use ConfigMaps and Secrets
-- Define resource limits for all containers
-
----
-
-# Week 3 - Deployment
-
-## Objective
-
-The goal of Week 3 deployment was to deploy test services in order to verify internal DNS and service-to-service communication.
-
----
-
-## Test Deployments
-
-### Backend Test Service
-File:
-k8s/base/examples/test-backend.yaml
-
-Command:
-```bash
-kubectl apply -f k8s/base/examples/test-backend.yaml
-```
-
-Description:
-
-- nginx-based test deployment
-- deployed in namespace backend
-- exposed via Service test-backend-service
-
----
-
-### Auth Test Service
-File:
-k8s/base/examples/test-auth.yaml
-
-Command:
-```bash
-kubectl apply -f k8s/base/examples/test-auth.yaml
-```
-
-Description:
-
-- nginx-based test deployment
-- deployed in namespace auth
-- exposed via Service test-auth-service
-
----
-
-## Verification
-
-After deployment, the resources were verified using:
+The production deployment is applied through the main Kustomization:
 
 ```bash
-kubectl get pods -n backend
-kubectl get pods -n auth
-kubectl get svc -n backend
-kubectl get svc -n auth
-kubectl get deployments -A
+kubectl apply --server-side -k ./k8s
 ```
 
----
+Do not recursively apply the complete `k8s/` folder with `kubectl apply -R -f k8s/`. That folder also contains templates, examples, archived files and raw configuration files that are not all meant to be deployed directly.
 
-## Result
-
-- Deployment was created
-- Pods are running in both namespaces
-- Services are accessible inside the cluster
-
-The cluster is ready for testing internal DNS and service communication.
-
-## Deployment Issues and Fixes
-
-During the deployment process, a ConfigMap issue was identified. 
-
-Problem:
-- The value "POSTGRES_PORT" was initially defined as a number.
-- Kubernetes ConfigMap requires all values in the "data" field to be strings.
-
-Solution:
-- Converted the value to a string: "5432"
-
-Result:
-- The ConfigMap was applied.
-- PostgreSQL deployment could proceed without errors.
-
-The desktop backend initially failed with "ImagePullBackOff" because the image "desktop:latest" was not available inside the kind cluster.
-
-Resolution:
-- built the image locally
-- loaded the image into the kind cluster
-- restarted the deployment
-
-Result: 
-- the desktop backend pod is now running
-
----
-
-# Week 4 - Deployment & Scaling
-
-## Scaling a Deployment
-To scale a deployment, use:
+After applying resources, check the cluster:
 
 ```bash
-kubectl scale deployment <deployment-name> --replicas=<number> -n <namespace>
-```
-
----
-
-## Example
-Scale to 3 replicas:
-
-```bash
-kubectl scale deployment scaling-test-deployment --replicas=3 -n backend
-```
-
-Scale down to 1 replica:
-```bash
-kubectl scale deployment scaling-test-deployment --replicas=1 -n backend
-``` 
-
----
-
-## Verify Scaling
-
-```bash
-kubectl get pods -n backend
-```
-
-Expected:
-
-* Number of pods matches replicas
-
----
-
-## Best Practices
-
-* Stateless services -> scalable
-* Database -> handled separately
-* Minimum replicas for critical services: 2
-
----
-
-## Pod Restart Behavior
-Kubernetes automatically restarts pods when they fail or are deleted.
-
-This ensures high availability and system stability.
-
----
-
-# Week 5 - Service Integration & Deployment Validation
-
-## Objective
-Validate that all deployed services communicate correctly within the Kubernetes cluster.
-
----
-
-## Verified Services
-
-The following services were validated during integration testing:
-
-| Namespace | Service |
-| :--- | :--- |
-| backend | guacamole |
-| backend | guacd |
-| backend | desktop-service |
-| auth | test-auth-service |
-| db | postgres-service |
-| ingress | hello-app-service |
-
----
-
-## Service Discovery
-
-Services communicate through Kubernetes DNS.
-
-### Internal DNS Format
-
-```
-<service-name>.<namespace>.svc.cluster.local
-```
-
-Examples:
-
-```
-guacamole.backend.svc.cluster.local
-postgres-service.db.svc.cluster.local
-test-auth-service.auth.svc.cluster.local
-```
-
----
-
-## Endpoint Validation
-
-Service endpoints were verified using:
-
-```bash 
+kubectl get pods -A
+kubectl get svc -A
 kubectl get endpoints -A
 ```
 
-The main services resolved to active pod endpoints.
+Expected result:
 
----
+- pods for deployed services are running or becoming ready
+- Services exist in the expected namespaces
+- Services have endpoints after their pods are ready
 
-## Label and Selector Validation
+## Local Images in kind
 
-Service selectors and pod labels were validated to ensure proper routing.
+Some backend images are built locally and must be loaded into kind before their deployments can start.
 
-Example:
-
-```yaml
-selector:
-    app: guacamole
-```
-
-Matching pod label:
-
-```yaml
-labels:
-    app: guacamole
-```
-
----
-
-## Integration Validation
-
-The following communication paths were validated:
-
-* backend -> auth
-* backend -> db
-* frontend -> guacamole
-* guacamole -> guacd
-
----
-
-## Best Practices
-
-* Use Kubernetes Services instead of pod IPs
-* Use DNS-based service discovery
-* Keep labels and selectors consistent
-* Validate endpoints after deployments
-
----
-
-## Full Redeployment Validation
-
-A complete redeployment test was performed after removing all project deployments, services, ConfigMaps and Secrets from the cluster namespaces.
-
-The entire Kubernetes platform was redeployed from the GitLab repository structure using recursive `kubectl apply` commands.
-
-Deployment order:
-
-1. Database services
-2. Authentication services
-3. Backend services
-4. Ingress services
-
-This showed that the cluster configuration can be redeployed from the Kubernetes manifests in the repository.
-
----
-
-# Week 6 - High Availability Deployment
-
-## Objective
-
-The objective of Week 6 was to simulate a worker node failure in the Kubernetes cluster and validate that the deployed services continue running through Kubernetes high availability and pod rescheduling mechanisms.
-
----
-
-## Cluster Overview 
-
-The Kubernetes cluster consists of:
-
-- 1 Control Plane Node
-- 2 Worker Nodes
-
-Nodes:
-
-- group7-cluster-control-plane
-- group7-cluster-worker
-- group7-cluster-worker2
-
----
-
-## Deployed Components
-
-The following components were deployed during the HA validation:
-
-| Namespace | Component |
-
-|---|---|
-
-| auth | Keycloak |
-
-| backend | Guacamole |
-
-| backend | guacd |
-
-| backend | Desktop Backend |
-
-| db | PostgreSQL |
-
-| ingress | Hello App |
-
----
-
-## Node Failure Simulation
-
-To simulate a node failure scenario, the worker node `group7-cluster-worker` was cordoned and drained.
-
-The following commands were executed:
+Examples:
 
 ```bash
-kubectl cordon group7-cluter-worker
+docker build -t debian-xfce-xrdp:latest backend/debian
+kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
 
-kubectl drain group7-cluster-worker \
+docker build -t desktop:1.0 backend/desktop
+kind load docker-image desktop:1.0 --name group7-cluster
 
-  --ignore-daemonsets \
-
-  --delete-emptydir-data
+docker build -t user-sync:latest backend/user-sync
+kind load docker-image user-sync:latest --name group7-cluster
 ```
 
-## Kubernetes Rescheduling Behavior
+If an image was not loaded, the affected pod usually shows `ImagePullBackOff` or `ErrImagePull`.
 
-After draining the worker node:
+## Validation Commands
 
-- Running pods were evicted automatically
-- Kubernetes recreated the affected pods on group7-cluster-worker2
-- Services remained reachable after rescheduling
-- Internal networking and service discovery continued functioning correctly
-
-Example migrated components:
-
-- PostgreSQL
-- Guacamole
-- guacd
-- Hello App
-
----
-
-## High Availability Result
-
-The HA simulation worked.
-
-Observed behavior:
-
-- Pods were automatically rescheduled
-- Cluster remained operational 
-- Internal communication continued working
-- Backend services remained accessible
-
-Known limitation:
-
-- Keycloak experienced intermittent CrashLoopBackOff issues during testing and was excluded from the final HA validation result.
-
----
-
-## Node Recovery
-
-After testing, the drained worker node was restored:
+Run the Person 1 validation scripts after deployment:
 
 ```bash
-kubectl uncordon group7-cluster-worker
+./scripts/smoke-test.sh
+./scripts/dns-test.sh
+./scripts/cluster-test.sh
 ```
 
-The node returned to normal scheduling state.
+The smoke test checks namespaces, nodes and service endpoints. The DNS test checks internal service discovery. The cluster test checks scaling and pod replacement behavior.
 
----
+The cluster test can change cluster state because it scales the example deployment and deletes one test pod.
 
-# Week 7 - Deployment
+## Scaling Example
 
-Updated the Kubernetes deployment manifests:
+The scaling example is stored in:
 
-- k8s/backend/guacamole/guacamole-deployment.yaml
-- k8s/backend/guacamole/guacd-deployment.yaml
+```text
+k8s/base/examples/scaling-deployment.yaml
+k8s/base/examples/scaling-service.yaml
+```
 
-Added CPU and memory requests/limits to improve scheduling and prevent uncontrolled resource consumption.
-
-The updated manifests were applied using:
+Manual scaling command:
 
 ```bash
-kubectl apply -f k8s/backend/guacamole/guacamole-deployment.yaml
-kubectl apply -f k8s/backend/guacamole/guacd-deployment.yaml
+kubectl scale deployment scaling-test-deployment --replicas=3 -n backend
+kubectl get pods -n backend -l app=scaling-test
 ```
 
----
-
-# Week 8 - Debian Backend Deployment
-
-## Objective
-
-Deploy the Debian 13 XFCE xrdp backend as the terminal server layer of the project.
-
-This component represents the real desktop backend required by the project specification.
-
-## Architecture Position
-
-The Debian backend is part of the backend layer:
-
-```text
-Browser -> nginx Ingress -> Guacamole -> guacd -> Debian 13 XFCE xrdp
-```
-
-## Deployment Files
-
-```text
-backend/debian/Dockerfile
-k8s/backend/debian/debian-deployment.yaml
-k8s/backend/debian/debian-service.yaml
-```
-
-## Deployment Command
-
-Apply the Kubernetes manifests:
+Scale down again if needed:
 
 ```bash
-kubectl apply -f k8s/backend/debian/
+kubectl scale deployment scaling-test-deployment --replicas=1 -n backend
 ```
 
-## Kubernetes Deployment
+## Common Issues
 
-The deployment creates a Debian desktop pod using the image:
+ConfigMap values must be strings. For example, use `"5432"` instead of the number `5432`.
 
-```text
-debian-xfce-xrdp:latest
+If a Service exists but has no endpoints, check that the Service selector matches the pod labels:
+
+```bash
+kubectl get svc <service-name> -n <namespace> -o yaml
+kubectl get pods -n <namespace> --show-labels
 ```
 
-The container exposes:
-
-```text
-3389/TCP
-```
-
-## Kubernetes Service
-
-The service exposes the Debian backend internally:
-
-```text
-debian-service
-```
-
-Service type:
-
-```text
-ClusterIP
-```
-
-Port:
-
-```text
-3389/TCP
-``` 
-
-## Guacamole Connection Settings
-
-Guacamole can connect to the Debian desktop backend using RDP:
-
-```text
-Protocol: RDP
-Hostname: debian-service
-Port: 3389
-Username: desktopuser
-Password: desktoppass
-```
+If a pod cannot pull a local image in kind, rebuild the image and load it again with `kind load docker-image`.
 
 ## Result
 
-The Debian backend is deployed as a separate Kubernetes service and provides the Linux desktop backend required by Guacamole.
-
----
-
-
- 
+With these standards, the project can be redeployed in a predictable order, team manifests stay consistent, and the professor can validate the cluster foundation using the documented scripts.

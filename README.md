@@ -23,15 +23,15 @@ The system is split into a few main components:
 
 ## Team Members
 
-The project work was split by architecture layer. GitLab links are placeholders and can be replaced with the final profile URLs.
+The project work was split by architecture layer. GitLab links are still to be filled by each member before final submission.
 
 | Name | GitLab | Responsibilities |
 | --- | --- | --- |
-| Mounir Smai | [Mounir Smai](https://gitlab.example.com/USERNAME) | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
-| Fabiola Cabrelle Simo Fodjo | [Fabiola Cabrelle Simo Fodjo](https://gitlab.example.com/USERNAME) | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
-| Altynai Munduzbaeva | [Altynai Munduzbaeva](https://gitlab.example.com/USERNAME) | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
-| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.example.com/USERNAME) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
-| Nargiza Alieva | [Nargiza Alieva](https://gitlab.example.com/USERNAME) | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
+| Mounir Smai | [Mounir Smai](https://gitlab.hof-university.de/Nirocode) | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
+| Fabiola Cabrelle Simo Fodjo | [Fabiola Cabrelle Simo Fodjo](https://gitlab.hof-university.de/fsimofodjo) | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
+| Altynai Munduzbaeva | [Altynai Munduzbaeva](https://gitlab.hof-university.de/amunduzbaeva) | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
+| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.hof-university.de/Zhanetta) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
+| Nargiza Alieva | [Nargiza Alieva](https://gitlab.hof-university.de/nalieva) | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
 
 ## Technology Stack
 
@@ -121,8 +121,17 @@ Short explanation:
 
 Project documentation is organized by architecture layer and responsibility area.
 
-- [AI usage documentation (Mounir Smai)](docs/mounir/ai-usage.md)
-- [AI usage documentation (Nargiza Alieva)](docs/nargiza/ai-usage.md)
+- [Mounir AI usage documentation](docs/mounir/ai-usage.md)
+- [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
+- [Nargiza AI usage documentation](docs/nargiza/ai-usage.md)
+
+### AI Usage
+
+The AI usage documentation linked here describes only Mounir Smai's own contribution. For his work, AI tools were used as support for first drafts, debugging help and documentation structure. The final files were reviewed, adjusted and tested manually before being committed.
+
+Faby also documented her own AI usage in [docs/faby/testing.md](docs/faby/testing.md#use-of-artificial-intelligence). She used ChatGPT by OpenAI as a technical assistant for log analysis, Kubernetes, Docker, Keycloak and Guacamole troubleshooting, OpenID issuer debugging and documentation structure. Her commands and final browser tests were verified manually.
+
+Other team members are responsible for documenting their own AI usage separately if they used AI. More details about Mounir's usage are documented in [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md).
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
 
@@ -423,6 +432,16 @@ Testing overview:
 - `scripts/cluster-test.sh` checks scaling and pod replacement behavior.
 - `tests/desktop/test-desktop.sh` checks the desktop backend.
 - `tests/guacamole/test-guacamole.sh` checks the Guacamole layer.
+
+## Person 1 Grading Evidence
+
+The main Person 1 evidence is in these areas:
+
+- Docker Compose development environment: `docker-compose.yml` and [docs/mounir/docker-compose-development.md](docs/mounir/docker-compose-development.md)
+- Gitea platform manifests: `k8s/devops/gitea/`
+- CI/CD workflow foundation: `.gitea/workflows/validate.yaml` and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md)
+- Validation scripts: `scripts/smoke-test.sh`, `scripts/dns-test.sh` and `scripts/cluster-test.sh`
+- AI usage documentation: [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md)
 
 ## Docker Compose Development
 
