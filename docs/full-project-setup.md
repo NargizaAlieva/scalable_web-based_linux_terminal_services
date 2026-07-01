@@ -448,7 +448,7 @@ kubectl get backup -n db
 Then follow:
 
 ```text
-docs/nargiza/recovery.md
+docs/nargiza/db/recovery.md
 ```
 
 The recovery test creates a separate `postgres-recovery` cluster and does not
