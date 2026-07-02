@@ -298,25 +298,14 @@ kubectl scale deployment ingress-nginx-controller --replicas=3 -n ingress-nginx
 
 ### Results
 
-Kubernetes successfully created additional ingress controller pods.
+During the initial scaling attempt, Kubernetes created additional ingress controller pods, but only one pod became fully available.
 
-Observed state:
+Observed state during the first test:
 
-* 1 ingress controller pod running
-* 2 ingress controller pods pending
+- 1 ingress controller pod running
+- 2 ingress controller pods pending
 
-Scheduler events reported:
-
-* host port conflicts on ports 80 and 443
-* node affinity and selector restrictions
-
-Example scheduler message:
-
-```text
-0/4 nodes are available:
-1 node(s) didn't have free ports for the requested pod ports,
-3 node(s) didn't match Pod's node affinity/selector.
-```
+The pending state was caused by host port conflicts and node selector restrictions in the local Kind environment.
 
 ### Accessibility Verification
 
@@ -334,13 +323,16 @@ HTTP/1.1 200
 
 The ingress controller continued serving requests correctly.
 
+
 ### Interpretation
 
-The scaling test demonstrated a limitation of the local Kind environment.
+The initial scaling test demonstrated a limitation of the local Kind environment.
 
-Because the ingress controller is configured to run on the control-plane node and uses host ports 80 and 443, additional replicas cannot be scheduled successfully without modifying the current placement strategy.
+Because the ingress controller was originally configured to run only on the control-plane node and used host ports 80 and 443, additional replicas could not be scheduled successfully.
 
-This behavior does not indicate a failure of Kubernetes scaling, but rather a deployment constraint imposed by the local cluster architecture.
+This was not a failure of Kubernetes scaling, but a deployment constraint caused by the initial ingress placement strategy.
+
+This limitation was resolved during the final project phase by updating the ingress configuration, removing the control-plane-only scheduling restriction, scaling the NGINX Ingress Controller to three replicas, and distributing the pods across different worker nodes.
 
 ### Deliverables – Week 6
 
@@ -495,13 +487,9 @@ Password: test123
 
 Keycloak Administration
 
-Start a port-forward session:
-
-kubectl port-forward -n auth service/keycloak-service 8080:8080
-
 Open:
 
-http://localhost:8080/admin/
+https://keycloak.local
 
 Administrator credentials:
 
