@@ -515,12 +515,15 @@ The following checks were performed:
 
 curl -I http://hello.local/guacamole/
 curl -I http://keycloak.local
-
+curl -I http://gitea.local
 
 Results:
 
 HTTP 200 returned for Guacamole
-HTTP 308 redirect returned for Keycloak
+HTTP 308 redirect returned for Keycloak (HTTP → HTTPS).
+HTTP 405 returned for Gitea (service reachable, HEAD method not allowed).
+
+
 
 All application components were running successfully:
 
@@ -530,6 +533,7 @@ All application components were running successfully:
 * guacd
 * PostgreSQL
 * XFCE Desktop
+* Gitea
 * Deliverables – Week 8
 
 ✅ Routing diagram completed
@@ -541,28 +545,86 @@ All application components were running successfully:
 
 
 
-## Final Update – OpenID and AI Usage
+# Final Project Update
+
+## OpenID Authentication
 
 During final testing, an OpenID Connect issue between Guacamole and Keycloak was identified. Guacamole rejected the authentication token because the issuer URL did not match the issuer returned by Keycloak.
 
 The issue was caused by a mismatch between HTTP and HTTPS in the OpenID issuer configuration.
 
-The Guacamole OpenID configuration was updated so that the issuer and authorization endpoint match the Keycloak HTTPS issuer.
+The Guacamole OpenID configuration was updated so that the issuer and authorization endpoint matched the Keycloak HTTPS issuer.
 
 After this correction, login with `testuser / test123` worked successfully and the XFCE Desktop was accessible through Guacamole.
 
 
+## PostgreSQL Recovery
+
+During the final deployment, two PostgreSQL replicas entered the `CrashLoopBackOff` state.
+
+After troubleshooting, the root cause was identified as insufficient disk space on the development machine.
+
+Unused Docker resources were removed to free disk space. After restarting the affected components, the CloudNativePG cluster returned to a healthy state and all three PostgreSQL instances were running successfully again.
 
 
-### Use of Artificial Intelligence
+## Ingress High Availability
 
-AI tool used: ChatGPT by OpenAI.
+The NGINX Ingress layer was upgraded to support High Availability (HA).
 
-ChatGPT was used as a technical assistant for:
-- analyzing Kubernetes, Docker, Keycloak and Guacamole logs;
-- understanding CloudNativePG and PostgreSQL errors;
-- identifying the OpenID issuer mismatch;
-- troubleshooting the Guacamole authentication flow;
-- improving the structure of the documentation.
+The Ingress Controller was scaled from one to three replicas to satisfy the project's High Availability requirements.
 
-All commands were executed and verified manually by me. The final browser tests were also performed manually.
+A PodDisruptionBudget (PDB) with `minAvailable: 2` was added to ensure that at least two controller pods remain available during maintenance operations or unexpected failures.
+
+The Ingress configuration was validated by:
+- verifying that the three controller replicas were running;
+- confirming that the replicas were distributed across different worker nodes;
+- deleting one Ingress controller pod and verifying that a replacement pod was created automatically;
+- testing that Guacamole, Keycloak and Gitea remained accessible after the failure simulation.
+
+These tests confirmed that the Ingress layer provides High Availability and continues serving requests even if one controller pod fails.
+
+
+
+## Final Validation
+
+The complete Kubernetes deployment was validated successfully after the final configuration updates.
+
+The following components were tested:
+
+- PostgreSQL cluster
+- Keycloak authentication
+- Guacamole
+- XFCE Desktop
+- NGINX Ingress
+- High Availability configuration
+
+The final validation confirmed that all services were operational and accessible after the applied configuration updates.
+
+
+
+## Use of Artificial Intelligence
+
+### AI Tool
+
+ChatGPT (OpenAI)
+
+### Purpose
+
+Artificial Intelligence was used throughout the project as a technical assistant to support troubleshooting, configuration, validation and documentation.
+
+ChatGPT was used to assist with:
+
+- understanding Kubernetes concepts and deployment strategies;
+- analysing Docker, Kubernetes, PostgreSQL, CloudNativePG and Keycloak logs;
+- troubleshooting OpenID Connect authentication between Guacamole and Keycloak;
+- debugging networking and NGINX Ingress High Availability issues;
+- validating Kubernetes deployments and testing procedures;
+- improving the clarity and structure of the project documentation.
+
+### Personal Contribution
+
+Artificial Intelligence was used as a supporting tool for analysis and explanations.
+
+All Kubernetes commands, configuration changes, debugging steps, deployment updates, validation tests and documentation were carried out manually by me.
+
+Every proposed solution was verified before being applied to the project.
