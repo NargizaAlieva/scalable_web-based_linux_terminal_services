@@ -4,18 +4,14 @@ This guide performs a clean deployment of the complete Group 7 platform on a
 local multi-node kind cluster.
 
 The reference environment is Debian 13 amd64. On Windows, start Docker Desktop
-with Linux containers and run the Bash commands from Git Bash.
+with Linux containers. If you use PowerShell, run the PowerShell-specific
+commands in this guide; do not run the Bash inline JSON patch commands from
+PowerShell because quoting changes the JSON before it reaches `kubectl`.
 
 ## 1. Open the repository
 
 ```bash
 cd /path/to/20261_group_07
-```
-
-On this workstation the repository is:
-
-```text
-C:\Nargiza\Hof\20261_group_07
 ```
 
 ## 2. Verify prerequisites
@@ -73,6 +69,8 @@ kubectl wait --for=condition=Available deployment/cnpg-controller-manager -n cnp
 
 ### NGINX Ingress Controller
 
+#### Linux / Git Bash / macOS
+
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
 
@@ -86,11 +84,35 @@ kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=merge 
 kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
 ```
 
-When running this step from PowerShell instead of Git Bash, use a patch file.
-Inline JSON can lose its quotation marks while PowerShell passes it to
-`kubectl`:
+Make the ingress controller highly available: one replica per node plus a
+PodDisruptionBudget. All nodes carry the `ingress-ready=true` label via
+`infra/kind-cluster.yaml`; if the cluster was created from an older config,
+label the workers first:
+
+```bash
+kubectl label node group7-cluster-worker group7-cluster-worker2 group7-cluster-worker3 ingress-ready=true --overwrite
+
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --patch-file k8s/ingress/ingress-ha-patch.yaml
+kubectl apply -f k8s/ingress/ingress-nginx-pdb.yaml
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+
+kubectl get pods -n ingress-nginx -o wide
+kubectl get pdb -n ingress-nginx
+```
+
+Expected result: one controller pod is scheduled on every node, including
+`group7-cluster-control-plane`, and
+`kubectl get pdb -n ingress-nginx` shows `MIN AVAILABLE 2`.
+
+#### Windows PowerShell
+
+PowerShell must use patch files for JSON patches. Inline JSON such as
+`-p '{"spec": ...}'` can lose quotation marks while PowerShell passes it to
+`kubectl`.
 
 ```powershell
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+
 $patch = @'
 {"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}
 '@
@@ -102,9 +124,24 @@ Remove-Item "$env:TEMP\ingress-nodeselector-patch.json"
 kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
 ```
 
+Then apply the high-availability ingress patch and PodDisruptionBudget:
+
+```powershell
+kubectl label node group7-cluster-worker group7-cluster-worker2 group7-cluster-worker3 ingress-ready=true --overwrite
+
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx --patch-file k8s/ingress/ingress-ha-patch.yaml
+kubectl apply -f k8s/ingress/ingress-nginx-pdb.yaml
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+
+kubectl get pods -n ingress-nginx -o wide
+kubectl get pdb -n ingress-nginx
+```
+
 ### Metrics Server
 
 Metrics Server is required by the HorizontalPodAutoscalers.
+
+#### Linux / Git Bash / macOS
 
 ```bash
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
@@ -114,11 +151,13 @@ kubectl patch deployment metrics-server -n kube-system --type=json -p='[{"op":"a
 kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 ```
 
-When running this step from PowerShell instead of Git Bash, use a patch file.
-Inline JSON can lose its quotation marks while PowerShell passes it to
-`kubectl`:
+#### Windows PowerShell
+
+PowerShell must use a patch file for the Metrics Server JSON patch:
 
 ```powershell
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+
 $patch = @'
 [
   {
@@ -200,15 +239,12 @@ Expected output: `kind-group7-cluster`
 Then run the secret configuration script from PowerShell using the exported kubeconfig:
 
 ```powershell
-bash -lc 'export KUBECONFIG=/mnt/c/Nargiza/Hof/20261_group_07/.kind-kubeconfig; bash scripts/setup/configure-secrets.sh'
+$repoWsl = (wsl wslpath -a (Get-Location).Path).Trim()
+bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/configure-secrets.sh"
 ```
 
-For a different local project path, replace:
-
-```powershell
-/mnt/c/Nargiza/Hof/20261_group_07/.kind-kubeconfig
-```
-with the corresponding WSL path to the generated .kind-kubeconfig file.
+Run this from the repository root. PowerShell converts the current Windows path
+to the matching WSL/Linux path automatically.
 
 The script:
 
@@ -229,9 +265,18 @@ kubectl get secrets -n backend
 Retrieve the Keycloak admin password when you need to log in to the admin
 console (the script never prints it, so this is the only way to read it back):
 
+### Linux / Git Bash / macOS
+
 ```bash
 kubectl get secret keycloak-secret -n auth -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d
 ```
+
+### Windows PowerShell
+
+```powershell
+[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl get secret keycloak-secret -n auth -o jsonpath="{.data.KEYCLOAK_ADMIN_PASSWORD}")))
+```
+
 
 ## 8. Deploy production resources
 
@@ -293,8 +338,12 @@ bash scripts/setup/init-guacamole-db.sh
 ```powershell
 kubectl config view --raw > .kind-kubeconfig
 
-bash -lc 'export KUBECONFIG=/mnt/c/Nargiza/Hof/20261_group_07/.kind-kubeconfig; bash scripts/setup/init-guacamole-db.sh'
+$repoWsl = (wsl wslpath -a (Get-Location).Path).Trim()
+bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/init-guacamole-db.sh"
 ```
+
+Run this from the repository root. PowerShell converts the current Windows path
+to the matching WSL/Linux path automatically.
 
 The script discovers the current primary, loads the upstream schema only when
 it is absent, and reapplies the idempotent project setup.
@@ -524,6 +573,36 @@ kubectl get pods -n auth
 kubectl logs -n auth deployment/keycloak-deployment --tail=200
 kubectl logs -n backend deployment/guacamole-deployment --tail=200
 ```
+
+### user-sync rollout times out
+
+If this command times out:
+
+```bash
+kubectl rollout status deployment/user-sync -n auth --timeout=300s
+```
+
+Check the logs:
+
+```bash
+kubectl logs -n auth deployment/user-sync --tail=100
+kubectl logs -n auth deployment/keycloak-deployment --tail=100
+```
+
+If `user-sync` prints `Failed to get token` and Keycloak logs show
+`invalid_user_credentials` for username `admin`, the live Keycloak database and
+the current `keycloak-secret` do not agree on the admin password. For a local
+kind test cluster, the safest recovery is to recreate the cluster and rerun
+this guide from the beginning so `configure-secrets.sh` runs before Keycloak
+starts for the first time:
+
+```bash
+kind delete cluster --name group7-cluster
+kind create cluster --config infra/kind-cluster.yaml
+```
+
+Do not keep waiting on the `user-sync` rollout until the Keycloak admin
+credential mismatch is fixed.
 
 ### HPA metrics show `<unknown>`
 

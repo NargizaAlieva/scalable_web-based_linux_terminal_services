@@ -178,6 +178,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Nargiza authentication structure documentation](docs/nargiza/auth/structure.md)
 - [Nargiza authentication testing documentation](docs/nargiza/auth/testing.md)
 - [Automatic user provisioning workflow](docs/nargiza/user-sync-workflow.md)
+- [Secret generation workflow](docs/nargiza/configure-secrets-workflow.md)
 - [Nargiza database setup documentation](docs/nargiza/db/setup.md)
 - [Nargiza database structure documentation](docs/nargiza/db/structure.md)
 - [Nargiza database testing documentation](docs/nargiza/db/testing.md)
@@ -275,7 +276,33 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main
 kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=merge \
   -p '{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}'
 kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+```
 
+Make the ingress controller highly available: one replica per node plus a
+PodDisruptionBudget. All nodes carry the `ingress-ready=true` label via
+`infra/kind-cluster.yaml`; if the cluster was created from an older config,
+label the workers first:
+
+```bash
+kubectl label node group7-cluster-worker group7-cluster-worker2 group7-cluster-worker3 \
+  ingress-ready=true --overwrite
+
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx \
+  --patch-file k8s/ingress/ingress-ha-patch.yaml
+kubectl apply -f k8s/ingress/ingress-nginx-pdb.yaml
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+```
+
+Expected result: `kubectl get pods -n ingress-nginx -o wide` shows one
+controller pod on every node, and `kubectl get pdb -n ingress-nginx` shows
+`MIN AVAILABLE 2`. Note that host ports 80/443 are mapped only to the
+control-plane node (see `infra/kind-cluster.yaml`), so external traffic
+always enters there; the extra replicas protect against pod failures and
+node drains, not against loss of the control-plane node itself.
+
+Install the Metrics Server:
+
+```bash
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 kubectl patch deployment metrics-server -n kube-system --type=json \
   -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
