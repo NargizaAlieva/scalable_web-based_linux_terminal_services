@@ -332,7 +332,7 @@ Because the ingress controller was originally configured to run only on the cont
 
 This was not a failure of Kubernetes scaling, but a deployment constraint caused by the initial ingress placement strategy.
 
-This limitation was resolved during the final project phase by updating the ingress configuration, removing the control-plane-only scheduling restriction, scaling the NGINX Ingress Controller to three replicas, and distributing the pods across different worker nodes.
+This limitation was resolved during the final project phase by updating the ingress configuration, removing the control-plane-only scheduling restriction, scaling the NGINX Ingress Controller to four replicas, and distributing the pods across the control-plane node and the three worker nodes.
 
 ### Deliverables – Week 6
 
@@ -531,6 +531,9 @@ All application components were running successfully:
 ✅ Entry layer fully documented
 
 
+The NGINX Ingress Controller was running with four replicas distributed across the cluster nodes.
+
+
 
 
 # Final Project Update
@@ -571,7 +574,7 @@ The Ingress configuration was validated by:
 
 These tests confirmed that the Ingress layer provides High Availability and continues serving requests even if one of the four controller pods fails.
 
-The four ingress controller pods were distributed across the control-plane node and three worker nodes.
+The four ingress controller pods were distributed across the control-plane node and all three worker nodes.
 
 
 ## Final Validation
@@ -585,6 +588,7 @@ The following components were tested:
 - Guacamole
 - XFCE Desktop
 - NGINX Ingress
+- Gitea
 - High Availability configuration
 
 The final validation confirmed that all services were operational and accessible after the applied configuration updates.
