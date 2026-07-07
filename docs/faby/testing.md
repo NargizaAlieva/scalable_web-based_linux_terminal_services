@@ -559,18 +559,19 @@ Unused Docker resources were removed to free disk space. After restarting the af
 
 The NGINX Ingress layer was upgraded to support High Availability (HA).
 
-The Ingress Controller was scaled from one to three replicas to satisfy the project's High Availability requirements.
+The Ingress Controller was scaled from one to four replicas to satisfy the project's High Availability requirements.
 
-A PodDisruptionBudget (PDB) with `minAvailable: 2` was added to ensure that at least two controller pods remain available during maintenance operations or unexpected failures.
+A PodDisruptionBudget (PDB) with `minAvailable: 3` was added to ensure that at least three controller pods remain available during maintenance operations or unexpected failures.
 
 The Ingress configuration was validated by:
-- verifying that the three controller replicas were running;
+- verifying that the four controller replicas were running;
 - confirming that the replicas were distributed across different worker nodes;
 - deleting one Ingress controller pod and verifying that a replacement pod was created automatically;
 - testing that Guacamole, Keycloak and Gitea remained accessible after the failure simulation.
 
-These tests confirmed that the Ingress layer provides High Availability and continues serving requests even if one controller pod fails.
+These tests confirmed that the Ingress layer provides High Availability and continues serving requests even if one of the four controller pods fails.
 
+The four ingress controller pods were distributed across the control-plane node and three worker nodes.
 
 
 ## Final Validation
