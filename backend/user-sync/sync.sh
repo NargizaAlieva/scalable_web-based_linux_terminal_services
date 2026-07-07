@@ -14,8 +14,8 @@ while true; do
   TOKEN=$(curl -sf --max-time 10 -X POST \
     "${KEYCLOAK_BASE_URL}/realms/master/protocol/openid-connect/token" \
     -d "client_id=admin-cli" \
-    -d "username=${KC_ADMIN}" \
-    -d "password=${KC_ADMIN_PASSWORD}" \
+    --data-urlencode "username=${KC_ADMIN}" \
+    --data-urlencode "password=${KC_ADMIN_PASSWORD}" \
     -d "grant_type=password" | jq -r '.access_token')
 
   if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then

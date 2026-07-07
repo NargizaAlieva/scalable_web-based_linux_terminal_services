@@ -4,7 +4,7 @@ metadata:
   name: ingress-nginx-controller
   namespace: ingress-nginx
 spec:
-  replicas: 3
+  replicas: 4
   template:
     spec:
       affinity:
