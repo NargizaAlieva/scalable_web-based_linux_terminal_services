@@ -140,11 +140,15 @@ Expected result:
 * RDP session starts successfully
 * communication between Guacamole and the desktop backend is established
 
-Current limitation:
+Status at time of this test (Week 3):
 
-* the XFCE desktop currently displays a black screen after connection
-* authentication and networking function correctly
-* the remaining issue is related to xrdp/XFCE session startup inside the desktop container
+* the XFCE desktop displayed a black screen after connection
+* authentication and networking functioned correctly
+* the remaining issue was related to xrdp/XFCE session startup inside the desktop container
+
+This was resolved in Week 4 (Desktop Backend Integration) — see below. From
+Week 4 onward, the desktop session renders correctly and Week 7 confirms
+successful concurrent XFCE sessions for multiple users.
 
 ---
 
@@ -162,9 +166,8 @@ The validation confirms that:
 * desktop connections are displayed successfully
 * communication with the desktop backend is established
 
-Current limitation:
-
-* the XFCE desktop currently opens with a black screen and requires further investigation
+At the time of this Week 3 pass, the XFCE desktop still opened with a black
+screen; this was investigated and resolved in Week 4 (see below).
 
 ---
 
@@ -669,6 +672,6 @@ Week 8 validation confirms that:
 
 * NetworkPolicies correctly restrict traffic between Guacamole, guacd, PostgreSQL, Keycloak, and desktop
 * baseline replicas of 2 are enforced from initial deployment on both components
-* session affinity is active with a 3-hour timeout, preventing mid-session routing changes
+* session affinity is active with a 48-hour cookie timeout (`session-cookie-max-age`/`session-cookie-expires: 172800`), preventing mid-session routing changes
 * deleted Keycloak users immediately lose OIDC access, while stale Linux
   accounts are removed from desktop pods within one sync cycle
