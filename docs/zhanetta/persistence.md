@@ -68,8 +68,9 @@ node.
 
 ### Why /home
 
-Linux accounts created at login time (PAM script `create-user.sh`) get their
-home under `/home/<user>`. Mounting the shared RWX volume at `/home` means every
+Dynamically provisioned Linux accounts (created by the `user-sync` component,
+with the PAM script `create-user.sh` as fallback) get their home under
+`/home/<user>`. Mounting the shared RWX volume at `/home` means every
 user's files, desktop config and XFCE session settings live on persistent,
 node-independent storage automatically, and are visible from whichever pod the
 user's session lands on.

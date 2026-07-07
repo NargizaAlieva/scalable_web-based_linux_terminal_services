@@ -111,10 +111,11 @@ kubectl logs -n backend <pod-name>
 previous run block the daemons from starting.
 
 **Fix:** already handled — `entrypoint.sh` removes PID files under both
-`/var/run/xrdp` and `/run/xrdp` on every start, then waits until sesman
-actually accepts connections on port 3350 before starting xrdp. If startup
-still fails, the entrypoint exits with an error after 30 seconds so Kubernetes
-restarts the pod; the reason is visible via:
+`/var/run/xrdp` and `/run/xrdp` on every start, then waits until sesman is
+running and has created its control socket (`/run/xrdp/sockdir/sesman.socket`;
+xrdp 0.10 uses a unix socket instead of the legacy TCP port 3350) before
+starting xrdp. If startup still fails, the entrypoint exits with an error
+after 30 seconds so Kubernetes restarts the pod; the reason is visible via:
 
 ```bash
 kubectl logs -n backend <pod-name> --previous
@@ -158,6 +159,27 @@ kubectl exec -n backend deploy/desktop-deployment -- \
 Note: NetworkPolicies are only enforced if the CNI supports them. Recent kind
 versions enforce them out of the box; on older kind clusters without policy
 support the traffic is simply not restricted.
+
+---
+
+## Cluster DNS broken after a Docker Desktop / host restart
+
+**Symptom:** pods run fine and services work by ClusterIP, but name lookups
+fail — e.g. `test-desktop.sh` reports
+`desktop-service:3389 not reachable via cluster DNS` while
+`xrdp listening on 3389 inside pod` passes, and `getent hosts desktop-service`
+returns nothing inside pods.
+
+**Cause:** after the Docker/WSL VM restarts, kind nodes can keep stale
+DNS/conntrack state pointing at the old CoreDNS pod IPs.
+
+**Fix:** restart the cluster DNS and kube-proxy, then re-run the test:
+
+```bash
+kubectl rollout restart deployment coredns -n kube-system
+kubectl rollout restart daemonset kube-proxy -n kube-system
+bash tests/desktop/test-desktop.sh
+```
 
 ---
 

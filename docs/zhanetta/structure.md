@@ -16,7 +16,8 @@ The desktop backend layer is responsible for:
 - exposing remote desktop access through xrdp on port 3389
 - serving as the runtime target for Guacamole RDP connections
 - supporting multiple concurrent users through horizontal scaling
-- creating Linux user accounts dynamically via PAM at login time
+- hosting the dynamically provisioned Linux user accounts (created by the
+  `user-sync` component ahead of first login, with a PAM script as fallback)
 
 ---
 
