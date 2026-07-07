@@ -132,6 +132,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Mounir AI usage documentation](docs/mounir/ai-usage.md)
 - [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
 - [Altynai AI usage documentation](docs/altynai/ai-usage.md)
+- [Zhanetta AI usage documentation](docs/zhanetta/ai-usage.md)
 - [Nargiza AI usage documentation](docs/nargiza/ai-usage.md)
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
