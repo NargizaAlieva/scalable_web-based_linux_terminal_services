@@ -252,6 +252,24 @@ Apply the ingress configuration if ingress is used:
 kubectl apply -f k8s/auth/keycloak/keycloak-ingress.yaml
 ```
 
+Optional: generate the local development TLS Secret before using HTTPS for the
+Keycloak ingress:
+
+```bash
+bash scripts/setup/generate-keycloak-tls.sh
+kubectl apply -f k8s/auth/keycloak/keycloak-ingress.yaml
+```
+
+The script creates `keycloak-tls-secret` in the `auth` namespace for
+`keycloak.local`. It uses a self-signed 4096-bit RSA certificate with SHA-256,
+Subject Alternative Name, and server authentication key usage. This is for
+local kind testing only, so browsers still show a certificate warning.
+
+The ingress keeps `nginx.ingress.kubernetes.io/ssl-redirect: "false"`, so
+`http://keycloak.local/auth/` continues to work. HTTPS is available at
+`https://keycloak.local/auth/` after the Secret exists, but the Guacamole OIDC
+issuer and redirect configuration should stay on one consistent scheme.
+
 ## 4.3 Verify Keycloak Replicas
 
 Check the Keycloak pods:
@@ -484,6 +502,8 @@ setup works correctly.
 | Keycloak clustering | Discovery mechanism | `jdbc-ping` configured | `kubectl get deployment keycloak-deployment -n auth -o yaml | grep -i jdbc` |
 | Keycloak clustering | Cluster port | `57800` is used/exposed | `kubectl get deployment keycloak-deployment -n auth -o yaml | grep 57800` |
 | Keycloak database | Pool limit | `KC_DB_POOL_MAX_SIZE` is set | `kubectl get deployment keycloak-deployment -n auth -o yaml | grep KC_DB_POOL_MAX_SIZE` |
+| Keycloak ingress TLS | TLS Secret exists | `keycloak-tls-secret` exists if HTTPS was enabled | `kubectl get secret keycloak-tls-secret -n auth` |
+| Keycloak ingress TLS | HTTPS route works | `https://keycloak.local/auth/` responds with a redirect or login page | `curl -k -I https://keycloak.local/auth/` |
 | Guacamole | Pod status | Guacamole pod is `Running` | `kubectl get pods -n backend` |
 | User-sync | Pod status | User-sync pod is `Running` | `kubectl get pods -n auth -l app=user-sync` |
 
@@ -525,6 +545,8 @@ are true:
 - JGroups uses `jdbc-ping` for Keycloak cluster discovery.
 - Port `57800` is configured for Keycloak cluster communication.
 - `KC_DB_POOL_MAX_SIZE` is configured to limit database connections per replica.
+- If local TLS is enabled, `keycloak-tls-secret` exists and the Keycloak ingress
+  responds on `https://keycloak.local/auth/`.
 - Guacamole redirects users to Keycloak for login.
 - Users can log in to Guacamole with Keycloak accounts.
 - Users do not need local Guacamole credentials.
@@ -559,6 +581,13 @@ Check Keycloak cluster-related configuration:
 
 ```bash
 kubectl get deployment keycloak-deployment -n auth -o yaml | grep -E "KC_DB_POOL_MAX_SIZE|JGROUPS|jdbc|57800"
+```
+
+Check the optional Keycloak TLS Secret:
+
+```bash
+kubectl get secret keycloak-tls-secret -n auth
+curl -k -I https://keycloak.local/auth/
 ```
 
 Check Guacamole logs:
