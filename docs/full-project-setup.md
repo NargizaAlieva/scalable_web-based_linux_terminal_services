@@ -277,8 +277,23 @@ kubectl get secret keycloak-secret -n auth -o jsonpath='{.data.KEYCLOAK_ADMIN_PA
 [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl get secret keycloak-secret -n auth -o jsonpath="{.data.KEYCLOAK_ADMIN_PASSWORD}")))
 ```
 
+## 8. Optional local TLS certificates
 
-## 8. Deploy production resources
+Generate self-signed development certificates if you want the local ingresses to
+serve HTTPS as well as HTTP:
+
+```bash
+bash scripts/setup/generate-guacamole-tls.sh
+bash scripts/setup/generate-keycloak-tls.sh
+```
+
+These certificates are for local kind development only. The scripts generate
+4096-bit RSA keys, SHA-256 signatures, Subject Alternative Names, and server
+authentication key usage. Browsers will still show a certificate warning
+because the certificates are self-signed. The HTTP routes keep working because
+both ingresses set `nginx.ingress.kubernetes.io/ssl-redirect: "false"`.
+
+## 9. Deploy production resources
 
 Use the production Kustomization. Do not recursively apply the entire `k8s/`
 directory because it also contains examples, archived files and templates.
@@ -301,7 +316,7 @@ Expected log:
 Bucket cnpg-backup ready.
 ```
 
-## 9. Wait for PostgreSQL
+## 10. Wait for PostgreSQL
 
 ```bash
 kubectl wait --for=condition=Ready cluster/postgres-cluster -n db --timeout=300s
@@ -325,7 +340,7 @@ kubectl get scheduledbackup -n db
 kubectl get backup -n db
 ```
 
-## 10. Initialize the Guacamole database
+## 11. Initialize the Guacamole database
 
 ### Linux / Git Bash / macOS
 
@@ -359,7 +374,7 @@ kubectl rollout status deployment/guacamole-deployment -n backend --timeout=300s
 kubectl rollout status deployment/user-sync -n auth --timeout=300s
 ```
 
-## 11. Wait for all application workloads
+## 12. Wait for all application workloads
 
 ```bash
 kubectl rollout status deployment/keycloak-deployment -n auth --timeout=300s
@@ -377,7 +392,7 @@ kubectl get hpa -A
 All project pods should be `Running` and Ready. Completed Jobs are expected to
 show `Completed`.
 
-## 12. Configure local host names
+## 13. Configure local host names
 
 Add these entries to the machine from which the browser will be used:
 
@@ -405,9 +420,13 @@ Verify routing:
 curl -I http://hello.local/guacamole/
 curl -I http://keycloak.local/auth/
 curl -I http://gitea.local/
+
+# Optional, if local TLS certificates were generated:
+curl -k -I https://hello.local/guacamole/
+curl -k -I https://keycloak.local/auth/
 ```
 
-## 13. Verify authentication and the desktop
+## 14. Verify authentication and the desktop
 
 Check that user synchronization completed:
 
@@ -444,7 +463,7 @@ Expected flow:
 The Linux/RDP password is handled by the project configuration and is not typed
 into the browser.
 
-## 14. Run non-destructive validation first
+## 15. Run non-destructive validation first
 
 ```bash
 bash scripts/smoke-test.sh
@@ -464,7 +483,7 @@ bash tests/guacamole/test-guacamole.sh
 These component tests may restart or delete application pods as part of their
 self-healing checks.
 
-## 15. Run HA/failover tests
+## 16. Run HA/failover tests
 
 Run these only after the normal login and desktop test succeeds:
 
@@ -486,7 +505,7 @@ kubectl get pods -A
 kubectl get backup -n db
 ```
 
-## 16. Optional database recovery test
+## 17. Optional database recovery test
 
 First wait until at least one backup has status `completed`:
 
@@ -503,7 +522,7 @@ docs/nargiza/db/recovery.md
 The recovery test creates a separate `postgres-recovery` cluster and does not
 overwrite the running database.
 
-## 17. Optional Gitea Actions runner
+## 18. Optional Gitea Actions runner
 
 The base deployment starts Gitea, but the runner needs a registration token
 created through the Gitea UI.
@@ -528,7 +547,7 @@ kubectl rollout status deployment/gitea-runner-deployment \
   --timeout=300s
 ```
 
-## 18. Troubleshooting
+## 19. Troubleshooting
 
 ### Docker API is unavailable
 
@@ -635,7 +654,7 @@ kubectl logs -n cnpg-system deployment/cnpg-controller-manager --tail=200
 kubectl get cluster postgres-cluster -n db
 ```
 
-## 19. Final cleanup
+## 20. Final cleanup
 
 Delete the disposable test cluster:
 

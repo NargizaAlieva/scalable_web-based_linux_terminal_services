@@ -97,6 +97,7 @@ scripts/
     configure-secrets.sh
     init-guacamole-db.sh
     generate-guacamole-tls.sh
+    generate-keycloak-tls.sh
 
 docker/
   dev/
@@ -375,12 +376,16 @@ Supported overrides include `POSTGRES_PASSWORD`,
 `DESKTOP_PASSWORD`. The production Kustomization deliberately excludes the
 example Secret manifests committed under `k8s/`.
 
-Optionally generate a self-signed TLS certificate for the Guacamole ingress,
-so `https://hello.local/guacamole/` is also available (the plain
-`http://hello.local/guacamole/` route keeps working without it):
+Optionally generate self-signed TLS certificates for the Guacamole and Keycloak
+ingresses, so `https://hello.local/guacamole/` and
+`https://keycloak.local/auth/` are also available. The plain HTTP routes keep
+working without them. The scripts generate local development certificates with
+4096-bit RSA keys, SHA-256 signatures, Subject Alternative Names, and server
+authentication key usage:
 
 ```bash
 bash scripts/setup/generate-guacamole-tls.sh
+bash scripts/setup/generate-keycloak-tls.sh
 ```
 
 Generated values are never printed by the script. Retrieve the Keycloak admin
@@ -500,10 +505,10 @@ http://hello.local/guacamole/
 
 The browser is redirected to Keycloak for OIDC login. After successful
 authentication, the assigned "XFCE Desktop" connection is displayed and a
-desktop session can be started directly in the browser. If the self-signed
-TLS certificate was generated in step 6, the same interface is also available
-at `https://hello.local/guacamole/` (the browser shows a certificate warning
-for the self-signed certificate).
+desktop session can be started directly in the browser. If the self-signed TLS
+certificates were generated in step 6, Guacamole is also available at
+`https://hello.local/guacamole/` and Keycloak at `https://keycloak.local/auth/`
+(the browser shows a certificate warning for the self-signed certificates).
 
 See [docs/altynai/setup.md](docs/altynai/setup.md) and
 [docs/altynai/deployment.md](docs/altynai/deployment.md) for details on the

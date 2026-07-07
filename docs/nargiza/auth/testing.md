@@ -22,7 +22,9 @@ scripts/auth-test.sh
 
 Some earlier manual tests used local port-forwarding with `localhost:8080` and
 `localhost:8081`. The current ingress-based setup uses the configured hosts such
-as `keycloak.local` and `hello.local`.
+as `keycloak.local` and `hello.local`. Keycloak can also expose local HTTPS
+through a self-signed development certificate when
+`scripts/setup/generate-keycloak-tls.sh` has created `auth/keycloak-tls-secret`.
 
 ---
 
@@ -292,7 +294,58 @@ The setup includes:
 - Infinispan distributed cache
 - `jdbc-ping` cluster discovery through PostgreSQL
 - sticky sessions
+- optional local TLS for `keycloak.local`
 - NetworkPolicy rules for cluster communication
+
+---
+
+## Keycloak Ingress TLS Verification
+
+This test checks only the Keycloak ingress TLS configuration. It does not change
+the Guacamole OIDC issuer or redirect scheme.
+
+Generate the local certificate if it does not exist:
+
+```bash
+bash scripts/setup/generate-keycloak-tls.sh
+```
+
+Check the Secret:
+
+```bash
+kubectl get secret keycloak-tls-secret -n auth
+```
+
+Expected result:
+
+- `keycloak-tls-secret` exists in the `auth` namespace
+
+Check the ingress:
+
+```bash
+kubectl get ingress keycloak-ingress -n auth -o yaml
+```
+
+Expected result:
+
+- `spec.tls.hosts` contains `keycloak.local`
+- `spec.tls.secretName` is `keycloak-tls-secret`
+- `nginx.ingress.kubernetes.io/ssl-redirect` is `"false"`
+
+Check the HTTPS route:
+
+```bash
+curl -k -I https://keycloak.local/auth/
+```
+
+Expected result:
+
+- Keycloak responds over HTTPS
+- the response is a redirect or a Keycloak page response
+- the browser shows a certificate warning because the certificate is self-signed
+
+The `-k` option is used only for this local test because the certificate is not
+signed by a public certificate authority.
 
 ---
 
