@@ -125,6 +125,7 @@ Project documentation is organized by architecture layer and responsibility area
 
 - [Mounir AI usage documentation](docs/mounir/ai-usage.md)
 - [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
+- [Altynai AI usage documentation](docs/altynai/ai-usage.md)
 - [Nargiza AI usage documentation](docs/nargiza/ai-usage.md)
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
@@ -152,6 +153,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Altynai setup documentation](docs/altynai/setup.md)
 - [Altynai structure documentation](docs/altynai/structure.md)
 - [Altynai testing documentation](docs/altynai/testing.md)
+- [Altynai AI usage documentation](docs/altynai/ai-usage.md)
 
 ### Desktop Backend Layer (Zhanetta Tynymbekova)
 
