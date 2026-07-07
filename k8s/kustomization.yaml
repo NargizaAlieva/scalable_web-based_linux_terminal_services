@@ -29,6 +29,7 @@ resources:
   - backend/desktop/deployment.yaml
   - backend/desktop/desktop-hpa.yaml
   - backend/desktop/desktop-pdb.yaml
+  - backend/desktop/desktop-networkpolicy.yaml
 
   - backend/guacamole/guacd-service.yaml
   - backend/guacamole/guacd-deployment.yaml
