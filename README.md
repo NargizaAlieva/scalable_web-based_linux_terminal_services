@@ -168,6 +168,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta testing documentation](docs/zhanetta/testing.md)
 - [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
 - [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
+- [Zhanetta troubleshooting guide](docs/zhanetta/troubleshooting.md)
 
 ### Identity, Database and Persistence (Nargiza Alieva)
 
