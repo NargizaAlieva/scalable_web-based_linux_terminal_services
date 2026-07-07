@@ -1,6 +1,6 @@
 # Testing
 
-## 1. Purpose
+## Purpose
 
 This document describes the validation process of the Guacamole layer after deployment.
 
@@ -8,7 +8,7 @@ The objective is to ensure that the system components are running correctly, aut
 
 ---
 
-## 2. Testing Objectives
+## Testing Objectives
 
 The testing process focuses on verifying:
 
@@ -23,7 +23,20 @@ The testing process focuses on verifying:
 
 ---
 
-## 3. Validation Steps
+## Contents
+
+* [Week 3 – Initial Guacamole Deployment and Validation](#week-3--initial-guacamole-deployment-and-validation)
+* [Week 4 – Desktop Backend Integration](#week-4--desktop-backend-integration)
+* [Week 5 – Authentication and Permission Integration](#week-5--authentication-and-permission-integration)
+* [Week 6 – Guacamole Scaling](#week-6--guacamole-scaling)
+* [Week 7 – Multiple Users and Session Stability](#week-7--multiple-users-and-session-stability)
+* [Week 8 – Security, Session Stability and User Lifecycle](#week-8--security-session-stability-and-user-lifecycle)
+* [Issue 1 – Multi-User Access Validation](#issue-1--multi-user-access-validation)
+* [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation)
+
+---
+
+## Week 3 – Initial Guacamole Deployment and Validation
 
 ### 3.1 Pod Status
 
@@ -140,15 +153,19 @@ Expected result:
 * RDP session starts successfully
 * communication between Guacamole and the desktop backend is established
 
-Current limitation:
+Status at time of this test (Week 3):
 
-* the XFCE desktop currently displays a black screen after connection
-* authentication and networking function correctly
-* the remaining issue is related to xrdp/XFCE session startup inside the desktop container
+* the XFCE desktop displayed a black screen after connection
+* authentication and networking functioned correctly
+* the remaining issue was related to xrdp/XFCE session startup inside the desktop container
+
+This was resolved in Week 4 (Desktop Backend Integration) — see below. From
+Week 4 onward, the desktop session renders correctly and Week 7 confirms
+successful concurrent XFCE sessions for multiple users.
 
 ---
 
-## 4. Results
+### Results
 
 The validation confirms that:
 
@@ -162,13 +179,12 @@ The validation confirms that:
 * desktop connections are displayed successfully
 * communication with the desktop backend is established
 
-Current limitation:
-
-* the XFCE desktop currently opens with a black screen and requires further investigation
+At the time of this Week 3 pass, the XFCE desktop still opened with a black
+screen; this was investigated and resolved in Week 4 (see below).
 
 ---
 
-## 5. Interpretation
+### Interpretation
 
 The validation confirms successful integration across all layers of the access flow.
 The full step-by-step access flow is documented in [Issue 1 – Multi-User Access Validation](#issue-1--multi-user-access-validation).
@@ -179,7 +195,7 @@ The remaining issue is limited to the graphical desktop session startup.
 
 ---
 
-## 6. Conclusion
+### Conclusion
 
 The testing process confirms that the deployment of the Guacamole layer was successful.
 
@@ -189,13 +205,13 @@ The system is prepared for scaling, availability testing, and further desktop ba
 
 ---
 
-# Week 4 – Desktop Backend Integration
+## Week 4 – Desktop Backend Integration
 
-## Objective
+### Objective
 
 Integrate the Guacamole layer with the desktop backend and validate browser-based remote desktop access.
 
-## Validation
+### Validation
 
 The following checks were performed:
 
@@ -204,19 +220,19 @@ The following checks were performed:
 * RDP connection configuration verified
 * desktop connection visible through the browser
 
-## Result
+### Result
 
 The Guacamole layer was successfully integrated with the desktop backend, establishing end-to-end communication between the access layer and the desktop service.
 
 ---
 
-# Week 5 – Authentication and Permission Integration
+## Week 5 – Authentication and Permission Integration
 
-## Objective
+### Objective
 
 Integrate Guacamole with Keycloak authentication and PostgreSQL-based permission management.
 
-## Validation
+### Validation
 
 The following checks were performed:
 
@@ -228,19 +244,19 @@ The following checks were performed:
 * Desktop connection displayed after authentication
 * Permissions loaded correctly from the database
 
-## Result
+### Result
 
 The integration successfully replaced the previous static XML-based authentication approach with Keycloak and PostgreSQL-based authentication.
 
 ---
 
-# Week 6 – Guacamole Scaling
+## Week 6 – Guacamole Scaling
 
-## Objective
+### Objective
 
 Validate horizontal scaling and availability of the Guacamole layer.
 
-## Validation
+### Validation
 
 The Guacamole deployment was scaled from 1 to 3 replicas.
 
@@ -254,7 +270,7 @@ The following checks were performed:
 
 Detailed scaling commands and HPA validation are documented in [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation).
 
-## Result
+### Result
 
 The scaling setup demonstrates Kubernetes-based horizontal scaling and self-healing behavior.
 
@@ -262,9 +278,9 @@ The deployment remains operational when individual Guacamole pods are removed, c
 
 ---
 
-# Week 7 – Multiple Users and Session Stability
+## Week 7 – Multiple Users and Session Stability
 
-## Objective
+### Objective
 
 Validate that multiple users can access the system simultaneously and that sessions
 remain stable under concurrent usage.
@@ -282,11 +298,9 @@ Additionally, health probes (readinessProbe and livenessProbe) were added to the
 Guacamole deployment to ensure that traffic is only routed to fully started pods
 and that unresponsive pods are automatically restarted.
 
----
+### Validation
 
-## Validation
-
-### 7.1 Multiple User Login Test
+#### 7.1 Multiple User Login Test
 
 Two separate users were created and tested simultaneously:
 
@@ -297,20 +311,20 @@ Both users logged in through Keycloak OIDC and accessed the XFCE desktop
 concurrently via separate browser sessions. Detailed SQL validation commands
 are documented in [Issue 1 – Multi-User Access Validation](#issue-1--multi-user-access-validation).
 
-### 7.2 Pod Stability Test
+#### 7.2 Pod Stability Test
 
 During active user sessions, one Guacamole pod was manually deleted. Kubernetes
 automatically recreated the deleted pod, HPA maintained the minimum 2 replicas,
 and the remaining pod continued serving active sessions without interruption.
 Detailed commands are documented in [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation).
 
-### 7.3 HPA Status Verification
+#### 7.3 HPA Status Verification
 
 Both `guacamole-hpa` and `guacd-hpa` were verified to be active with MINPODS: 2
 and MAXPODS: 5. All pods were in Running state with READY 1/1. Detailed HPA
 inspection commands are documented in [Issue 2 – Guacamole Scaling Validation](#issue-2--guacamole-scaling-validation).
 
-## Result
+### Result
 
 The Week 6 static scaling setup was identified as insufficient for reliable
 multi-user operation. Week 7 addressed this by introducing HPA and health probes,
@@ -323,14 +337,142 @@ capabilities compared to the previous static approach.
 
 ---
 
-# Issue 1 – Multi-User Access Validation
+## Week 8 – Security, Session Stability and User Lifecycle
 
-## Objective
+### Objective
+
+Harden the Guacamole layer with network-level traffic restrictions, enforce HA from initial deployment, and complete the user lifecycle with automatic removal of deleted users.
+
+### 8.1 NetworkPolicy Validation
+
+NetworkPolicies were applied to restrict traffic between Guacamole layer components.
+
+#### Verify policies exist
+
+```bash
+kubectl get networkpolicy -n backend
+```
+
+Expected result: `guacamole-netpol` and `guacd-netpol` are listed.
+
+#### Verify guacamole egress to guacd
+
+```bash
+GUAC_POD=$(kubectl get pod -n backend -l app=guacamole \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n backend "$GUAC_POD" -- \
+  sh -c "nc -z guacd 4822 2>/dev/null && echo open"
+```
+
+Expected result: `open`
+
+#### Verify guacd egress to desktop
+
+```bash
+GUACD_POD=$(kubectl get pod -n backend -l app=guacd \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n backend "$GUACD_POD" -- \
+  sh -c "nc -z desktop-service 3389 2>/dev/null && echo open"
+```
+
+Expected result: `open`
+
+#### Verify blocked traffic (guacd should not reach PostgreSQL)
+
+```bash
+kubectl exec -n backend "$GUACD_POD" -- \
+  sh -c "nc -z -w2 postgres-cluster-rw.db.svc.cluster.local 5432 2>/dev/null && echo open || echo blocked"
+```
+
+Expected result: `blocked`
+
+---
+
+### 8.2 Baseline Replicas Validation
+
+Both deployments now define `replicas: 2` explicitly, ensuring HA is enforced from initial deployment before HPA takes over.
+
+```bash
+kubectl get deployment guacamole-deployment -n backend \
+  -o jsonpath='{.spec.replicas}'
+
+kubectl get deployment guacd-deployment -n backend \
+  -o jsonpath='{.spec.replicas}'
+```
+
+Expected result: `2` for both.
+
+---
+
+### 8.3 Session Affinity Validation
+
+Session affinity is handled at the ingress level through cookie-based routing. Verify the annotation is present on the ingress:
+
+```bash
+kubectl get ingress guacamole-ingress -n backend \
+  -o jsonpath='{.metadata.annotations}'
+```
+
+Expected result: `nginx.ingress.kubernetes.io/affinity: cookie` and `nginx.ingress.kubernetes.io/session-cookie-name: GUACAMOLE_ROUTE` are present.
+
+---
+
+### 8.4 User Removal Validation
+
+Deleting or disabling a user in Keycloak immediately prevents future OIDC
+authentication. The user-sync service removes the stale Linux account from
+desktop pods during its next cycle but preserves the shared home directory.
+
+#### Verify access is revoked and the Linux account is removed
+
+```bash
+kubectl logs -n auth deployment/user-sync --tail=100
+kubectl exec -n backend <desktop-pod> -- getent passwd <deleted-user>
+```
+
+Delete the user in Keycloak admin console, verify that a new Guacamole login is
+rejected, wait 30 seconds for the next sync cycle, then check the desktop pod.
+
+Expected result: OIDC login is rejected and `getent` returns no Linux account.
+The user's shared home directory is retained for controlled cleanup or recovery.
+
+#### Verify Linux user is removed from desktop pods
+
+```bash
+DESKTOP_POD=$(kubectl get pod -n backend -l app=desktop \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n backend "$DESKTOP_POD" -- id <deleted-username>
+```
+
+Expected result: `id: '<deleted-username>': no such user`
+
+---
+
+### Result
+
+Week 8 validation confirms that:
+
+* NetworkPolicies correctly restrict traffic between Guacamole, guacd, PostgreSQL, Keycloak, and desktop
+* baseline replicas of 2 are enforced from initial deployment on both components
+* session affinity is active with a 48-hour cookie timeout (`session-cookie-max-age`/`session-cookie-expires: 172800`), preventing mid-session routing changes
+* deleted Keycloak users immediately lose OIDC access, while stale Linux
+  accounts are removed from desktop pods within one sync cycle
+
+---
+
+## Issue 1 – Multi-User Access Validation
+
+Detailed step-by-step validation referenced from the weekly sections above.
+
+### Objective
 
 Ensure that multiple users can authenticate through Keycloak and access the XFCE
 desktop through Guacamole independently and reliably.
 
-## Access Flow
+### Access Flow
 
 The full access flow for each user is:
 
@@ -355,9 +497,9 @@ group of the same name. The database group holds READ permission on the
 "XFCE Desktop" connection. No per-user Guacamole database provisioning is
 required.
 
-## Validation
+### Validation
 
-### 1.1 Verify the Keycloak OIDC Role and Mapper
+#### 1.1 Verify the Keycloak OIDC Role and Mapper
 
 ```bash
 grep -n '"name": "all-users"' \
@@ -368,7 +510,7 @@ grep -n '"claim.name": "groups"' \
 
 Expected result: the default `all-users` role and Guacamole groups mapper exist.
 
-### 1.2 Verify all-users Group Permissions
+#### 1.2 Verify all-users Group Permissions
 
 ```bash
 PGPOD=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary \
@@ -385,7 +527,7 @@ kubectl exec -n db "$PGPOD" -- \
 
 Expected result: `all-users` group has READ on `XFCE Desktop`.
 
-### 1.3 Verify Guacamole Reads the Groups Claim
+#### 1.3 Verify Guacamole Reads the Groups Claim
 
 ```bash
 kubectl get deployment guacamole-deployment -n backend \
@@ -394,7 +536,7 @@ kubectl get deployment guacamole-deployment -n backend \
 
 Expected result: `groups`.
 
-### 1.4 Verify Connection History (after login)
+#### 1.4 Verify Connection History (after login)
 
 ```bash
 kubectl exec -n db "$PGPOD" -- \
@@ -406,7 +548,7 @@ kubectl exec -n db "$PGPOD" -- \
 
 Expected result: entries for both `testuser` and `testuser2` with recent timestamps.
 
-### 1.5 Multi-User Browser Test
+#### 1.5 Multi-User Browser Test
 
 Open two separate browser sessions (or two different browsers) and log in as
 `testuser` and `testuser2` simultaneously at `http://hello.local/guacamole/`.
@@ -417,7 +559,7 @@ Expected result:
 * both users can open a desktop session concurrently
 * sessions are independent — one user's session does not affect the other
 
-## Result
+### Result
 
 The multi-user access validation confirms that:
 
@@ -429,14 +571,16 @@ The multi-user access validation confirms that:
 
 ---
 
-# Issue 2 – Guacamole Scaling Validation
+## Issue 2 – Guacamole Scaling Validation
 
-## Objective
+Detailed step-by-step validation referenced from the weekly sections above.
+
+### Objective
 
 Demonstrate that the Guacamole layer scales horizontally using HorizontalPodAutoscalers
 and remains available during scaling events.
 
-## HPA Configuration
+### HPA Configuration
 
 Two HPAs are configured in the `backend` namespace:
 
@@ -448,9 +592,9 @@ Two HPAs are configured in the `backend` namespace:
 Both components scale in proportion, ensuring that the protocol proxy layer (guacd)
 does not become a bottleneck as Guacamole scales out.
 
-## Validation
+### Validation
 
-### 2.1 Verify HPA Configuration
+#### 2.1 Verify HPA Configuration
 
 ```bash
 kubectl get hpa -n backend
@@ -471,7 +615,7 @@ kubectl describe hpa guacamole-hpa -n backend
 kubectl describe hpa guacd-hpa -n backend
 ```
 
-### 2.2 Manual Scale-Up Test
+#### 2.2 Manual Scale-Up Test
 
 Scale Guacamole to 4 replicas manually and verify:
 
@@ -490,7 +634,7 @@ curl -s -o /dev/null -w "%{http_code}" http://hello.local/guacamole/
 
 Expected result: HTTP 200 or 302 (redirect to Keycloak).
 
-### 2.3 Pod Failure Recovery Test
+#### 2.3 Pod Failure Recovery Test
 
 Delete one Guacamole pod during active access:
 
@@ -511,7 +655,7 @@ Expected result:
 * HPA maintains at least 2 running replicas
 * the remaining replica continues serving requests without interruption
 
-### 2.4 guacd Scaling Test
+#### 2.4 guacd Scaling Test
 
 ```bash
 kubectl scale deployment guacd-deployment --replicas=3 -n backend
@@ -528,14 +672,14 @@ kubectl get endpoints guacd -n backend
 
 Expected result: 3 endpoint IP addresses listed.
 
-### 2.5 Session Continuity Note
+#### 2.5 Session Continuity Note
 
 Guacamole maintains active desktop sessions through persistent WebSocket connections
 to guacd. Once a session is established, it is tied to a specific guacd instance for
 its lifetime. Scaling guacd up does not interrupt active sessions — new connections
 are distributed across available guacd replicas by the Kubernetes Service.
 
-## Result
+### Result
 
 The scaling validation confirms that:
 
@@ -544,131 +688,3 @@ The scaling validation confirms that:
 * Kubernetes recreates failed pods automatically within seconds
 * active sessions are not interrupted by pod failures in the Guacamole layer
 * the Guacamole layer is prepared for increased load through automatic CPU-based scaling
-
----
-
-# Week 8 – Security, Session Stability and User Lifecycle
-
-## Objective
-
-Harden the Guacamole layer with network-level traffic restrictions, enforce HA from initial deployment, and complete the user lifecycle with automatic removal of deleted users.
-
----
-
-## 8.1 NetworkPolicy Validation
-
-NetworkPolicies were applied to restrict traffic between Guacamole layer components.
-
-### Verify policies exist
-
-```bash
-kubectl get networkpolicy -n backend
-```
-
-Expected result: `guacamole-netpol` and `guacd-netpol` are listed.
-
-### Verify guacamole egress to guacd
-
-```bash
-GUAC_POD=$(kubectl get pod -n backend -l app=guacamole \
-  -o jsonpath='{.items[0].metadata.name}')
-
-kubectl exec -n backend "$GUAC_POD" -- \
-  sh -c "nc -z guacd 4822 2>/dev/null && echo open"
-```
-
-Expected result: `open`
-
-### Verify guacd egress to desktop
-
-```bash
-GUACD_POD=$(kubectl get pod -n backend -l app=guacd \
-  -o jsonpath='{.items[0].metadata.name}')
-
-kubectl exec -n backend "$GUACD_POD" -- \
-  sh -c "nc -z desktop-service 3389 2>/dev/null && echo open"
-```
-
-Expected result: `open`
-
-### Verify blocked traffic (guacd should not reach PostgreSQL)
-
-```bash
-kubectl exec -n backend "$GUACD_POD" -- \
-  sh -c "nc -z -w2 postgres-cluster-rw.db.svc.cluster.local 5432 2>/dev/null && echo open || echo blocked"
-```
-
-Expected result: `blocked`
-
----
-
-## 8.2 Baseline Replicas Validation
-
-Both deployments now define `replicas: 2` explicitly, ensuring HA is enforced from initial deployment before HPA takes over.
-
-```bash
-kubectl get deployment guacamole-deployment -n backend \
-  -o jsonpath='{.spec.replicas}'
-
-kubectl get deployment guacd-deployment -n backend \
-  -o jsonpath='{.spec.replicas}'
-```
-
-Expected result: `2` for both.
-
----
-
-## 8.3 Session Affinity Validation
-
-Session affinity is handled at the ingress level through cookie-based routing. Verify the annotation is present on the ingress:
-
-```bash
-kubectl get ingress guacamole-ingress -n backend \
-  -o jsonpath='{.metadata.annotations}'
-```
-
-Expected result: `nginx.ingress.kubernetes.io/affinity: cookie` and `nginx.ingress.kubernetes.io/session-cookie-name: GUACAMOLE_ROUTE` are present.
-
----
-
-## 8.4 User Removal Validation
-
-Deleting or disabling a user in Keycloak immediately prevents future OIDC
-authentication. The user-sync service removes the stale Linux account from
-desktop pods during its next cycle but preserves the shared home directory.
-
-### Verify access is revoked and the Linux account is removed
-
-```bash
-kubectl logs -n auth deployment/user-sync --tail=100
-kubectl exec -n backend <desktop-pod> -- getent passwd <deleted-user>
-```
-
-Delete the user in Keycloak admin console, verify that a new Guacamole login is
-rejected, wait 30 seconds for the next sync cycle, then check the desktop pod.
-
-Expected result: OIDC login is rejected and `getent` returns no Linux account.
-The user's shared home directory is retained for controlled cleanup or recovery.
-
-### Verify Linux user is removed from desktop pods
-
-```bash
-DESKTOP_POD=$(kubectl get pod -n backend -l app=desktop \
-  -o jsonpath='{.items[0].metadata.name}')
-
-kubectl exec -n backend "$DESKTOP_POD" -- id <deleted-username>
-```
-
-Expected result: `id: '<deleted-username>': no such user`
-
----
-
-## 8. Result
-
-Week 8 validation confirms that:
-
-* NetworkPolicies correctly restrict traffic between Guacamole, guacd, PostgreSQL, Keycloak, and desktop
-* baseline replicas of 2 are enforced from initial deployment on both components
-* session affinity is active with a 3-hour timeout, preventing mid-session routing changes
-* deleted Keycloak users immediately lose OIDC access, while stale Linux
-  accounts are removed from desktop pods within one sync cycle

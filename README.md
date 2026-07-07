@@ -91,6 +91,12 @@ scripts/
   smoke-test.sh
   dns-test.sh
   cluster-test.sh
+  auth-test.sh
+  db-test.sh
+  setup/
+    configure-secrets.sh
+    init-guacamole-db.sh
+    generate-guacamole-tls.sh
 
 docker/
   dev/
@@ -125,6 +131,7 @@ Project documentation is organized by architecture layer and responsibility area
 
 - [Mounir AI usage documentation](docs/mounir/ai-usage.md)
 - [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
+- [Altynai AI usage documentation](docs/altynai/ai-usage.md)
 - [Nargiza AI usage documentation](docs/nargiza/ai-usage.md)
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
@@ -161,6 +168,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta testing documentation](docs/zhanetta/testing.md)
 - [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
 - [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
+- [Zhanetta troubleshooting guide](docs/zhanetta/troubleshooting.md)
 
 ### Identity, Database and Persistence (Nargiza Alieva)
 
@@ -366,6 +374,14 @@ Supported overrides include `POSTGRES_PASSWORD`,
 `DESKTOP_PASSWORD`. The production Kustomization deliberately excludes the
 example Secret manifests committed under `k8s/`.
 
+Optionally generate a self-signed TLS certificate for the Guacamole ingress,
+so `https://hello.local/guacamole/` is also available (the plain
+`http://hello.local/guacamole/` route keeps working without it):
+
+```bash
+bash scripts/setup/generate-guacamole-tls.sh
+```
+
 Generated values are never printed by the script. Retrieve the Keycloak admin
 password from the live Secret when you need to log in to the Keycloak admin
 console:
@@ -453,6 +469,34 @@ Testing overview:
 - `scripts/cluster-test.sh` checks scaling and pod replacement behavior.
 - `tests/desktop/test-desktop.sh` checks the desktop backend.
 - `tests/guacamole/test-guacamole.sh` checks the Guacamole layer.
+- `.gitea/workflows/guacamole-tests.yaml` validates the Guacamole manifests and sync script in CI.
+
+### 8. Access the Application
+
+Add the ingress hostnames to `/etc/hosts` (on Windows:
+`C:\Windows\System32\drivers\etc\hosts`):
+
+```text
+127.0.0.1 hello.local
+127.0.0.1 keycloak.local
+```
+
+Then open the Guacamole web interface in a browser:
+
+```text
+http://hello.local/guacamole/
+```
+
+The browser is redirected to Keycloak for OIDC login. After successful
+authentication, the assigned "XFCE Desktop" connection is displayed and a
+desktop session can be started directly in the browser. If the self-signed
+TLS certificate was generated in step 6, the same interface is also available
+at `https://hello.local/guacamole/` (the browser shows a certificate warning
+for the self-signed certificate).
+
+See [docs/altynai/setup.md](docs/altynai/setup.md) and
+[docs/altynai/deployment.md](docs/altynai/deployment.md) for details on the
+Guacamole access layer.
 
 ## Person 1 Grading Evidence
 

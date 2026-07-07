@@ -50,6 +50,8 @@ The Deployment manages the lifecycle of desktop pods with:
 - credentials injected from Kubernetes Secret
 - `/home` mounted from a ReadWriteMany PVC (`desktop-home-pvc`) backed by an in-cluster NFS server, so user data survives pod restarts and is shared across nodes
 - a PodDisruptionBudget (`desktop-pdb`) to keep sessions available during voluntary disruptions
+- the `RuntimeDefault` seccomp profile and dropped `NET_RAW` capability (the container itself must run as root for PAM/setuid session handling — see `deployment.md`, Security Configuration)
+- a NetworkPolicy (`desktop-netpol`) restricting RDP ingress to guacd and desktop pods
 
 ### Kubernetes Service
 
@@ -88,6 +90,8 @@ The Secret `desktop-secret` stores the fallback `desktopuser` password and injec
 `k8s/backend/desktop/nfs-server.yaml`   — in-cluster NFS server backing the `nfs` StorageClass
 
 `k8s/backend/desktop/user-home-pvc.yaml` — `desktop-home-pvc`, the ReadWriteMany PVC mounted at `/home`
+
+`k8s/backend/desktop/desktop-networkpolicy.yaml` — NetworkPolicy restricting RDP ingress to guacd and desktop pods
 
 All resources are deployed into the `backend` namespace.
 

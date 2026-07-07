@@ -47,6 +47,9 @@ jobs:
           test -f k8s/backend/desktop/desktop-hpa.yaml
           test -f k8s/backend/desktop/desktop-secret.yaml
           test -f k8s/backend/desktop/user-home-pvc.yaml
+          test -f k8s/backend/desktop/desktop-pdb.yaml
+          test -f k8s/backend/desktop/nfs-server.yaml
+          test -f k8s/backend/desktop/desktop-networkpolicy.yaml
           echo "all required desktop manifests present"
 
       - name: Verify image build context exists

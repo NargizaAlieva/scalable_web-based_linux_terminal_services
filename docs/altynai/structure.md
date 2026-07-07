@@ -220,8 +220,10 @@ k8s/
 │       ├── guacamole-deployment.yaml
 │       ├── guacamole-service.yaml
 │       ├── guacamole-hpa.yaml
+│       ├── guacamole-pdb.yaml
 │       ├── guacamole-db-secret.yaml
-│       ├── guacamole-configmap.yaml
+│       ├── guacamole-oidc-secret.yaml
+│       ├── guacamole-networkpolicy.yaml
 │       ├── guacd-deployment.yaml
 │       ├── guacd-service.yaml
 │       └── guacd-hpa.yaml

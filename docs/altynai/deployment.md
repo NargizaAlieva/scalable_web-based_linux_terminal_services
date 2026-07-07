@@ -243,6 +243,20 @@ The guacd pod is permitted to:
 
 All other traffic is blocked by default. This limits the blast radius in case of a compromised pod and enforces the principle of least privilege at the network level.
 
+`guacamole-ingress.yaml` also defines a `tls:` entry for `hello.local`, backed
+by the `guacamole-tls-secret` Secret. The secret is not committed to git;
+generate a local self-signed certificate with:
+
+```bash
+bash scripts/setup/generate-guacamole-tls.sh
+```
+
+`nginx.ingress.kubernetes.io/ssl-redirect` is set to `false` so the existing
+`http://hello.local/guacamole/` flow keeps working even before the certificate
+is generated. Once the secret exists, the same host is also reachable over
+`https://hello.local/guacamole/` (with a browser warning, since the
+certificate is self-signed).
+
 ---
 
 ## 15. User Lifecycle Management
@@ -272,7 +286,7 @@ admin console before restarting Guacamole.
 
 ---
 
-## 14. Conclusion
+## 16. Conclusion
 
 The Guacamole layer was successfully deployed in the Kubernetes environment.
 
