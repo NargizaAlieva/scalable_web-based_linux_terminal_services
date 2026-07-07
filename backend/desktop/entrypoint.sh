@@ -46,5 +46,22 @@ chown desktopuser:desktopuser /home/desktopuser/.xsession
 chmod +x /home/desktopuser/.xsession
 
 /usr/sbin/xrdp-sesman &
-sleep 3
+
+ready=0
+for i in $(seq 1 30); do
+    if pgrep -x xrdp-sesman >/dev/null && (exec 3<>/dev/tcp/127.0.0.1/3350) 2>/dev/null; then
+        ready=1
+        break
+    fi
+    sleep 1
+done
+if [ "$ready" -ne 1 ]; then
+    echo "ERROR: xrdp-sesman did not become ready within 30s" >&2
+    exit 1
+fi
+echo "xrdp-sesman is ready, starting xrdp"
+
+touch /var/log/xrdp-sesman.log
+tail -n +1 -F /var/log/xrdp-sesman.log &
+
 exec /usr/sbin/xrdp --nodaemon
