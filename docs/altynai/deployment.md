@@ -286,7 +286,7 @@ admin console before restarting Guacamole.
 
 ---
 
-## 14. Conclusion
+## 16. Conclusion
 
 The Guacamole layer was successfully deployed in the Kubernetes environment.
 
