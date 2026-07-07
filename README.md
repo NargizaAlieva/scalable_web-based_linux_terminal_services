@@ -23,7 +23,7 @@ The system is split into a few main components:
 
 ## Team Members
 
-The project work was split by architecture layer. GitLab links are still to be filled by each member before final submission.
+The project work was split by architecture layer.
 
 | Name | GitLab | Responsibilities |
 | --- | --- | --- |
@@ -97,6 +97,7 @@ scripts/
     configure-secrets.sh
     init-guacamole-db.sh
     generate-guacamole-tls.sh
+    generate-keycloak-tls.sh
 
 docker/
   dev/
@@ -132,6 +133,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Mounir AI usage documentation](docs/mounir/ai-usage.md)
 - [Faby AI usage documentation](docs/faby/testing.md#use-of-artificial-intelligence)
 - [Altynai AI usage documentation](docs/altynai/ai-usage.md)
+- [Zhanetta AI usage documentation](docs/zhanetta/ai-usage.md)
 - [Nargiza AI usage documentation](docs/nargiza/ai-usage.md)
 
 ### Cluster Foundation and Deployment Standards (Mounir Smai)
@@ -168,6 +170,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Zhanetta testing documentation](docs/zhanetta/testing.md)
 - [Zhanetta persistence documentation](docs/zhanetta/persistence.md)
 - [Zhanetta scaling report](docs/zhanetta/scaling-report.md)
+- [Zhanetta troubleshooting guide](docs/zhanetta/troubleshooting.md)
 
 ### Identity, Database and Persistence (Nargiza Alieva)
 
@@ -176,6 +179,7 @@ Project documentation is organized by architecture layer and responsibility area
 - [Nargiza authentication structure documentation](docs/nargiza/auth/structure.md)
 - [Nargiza authentication testing documentation](docs/nargiza/auth/testing.md)
 - [Automatic user provisioning workflow](docs/nargiza/user-sync-workflow.md)
+- [Secret generation workflow](docs/nargiza/configure-secrets-workflow.md)
 - [Nargiza database setup documentation](docs/nargiza/db/setup.md)
 - [Nargiza database structure documentation](docs/nargiza/db/structure.md)
 - [Nargiza database testing documentation](docs/nargiza/db/testing.md)
@@ -273,7 +277,33 @@ kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main
 kubectl patch deployment ingress-nginx-controller -n ingress-nginx --type=merge \
   -p '{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}'
 kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+```
 
+Make the ingress controller highly available: one replica per node plus a
+PodDisruptionBudget. All nodes carry the `ingress-ready=true` label via
+`infra/kind-cluster.yaml`; if the cluster was created from an older config,
+label the workers first:
+
+```bash
+kubectl label node group7-cluster-worker group7-cluster-worker2 group7-cluster-worker3 \
+  ingress-ready=true --overwrite
+
+kubectl patch deployment ingress-nginx-controller -n ingress-nginx \
+  --patch-file k8s/ingress/ingress-ha-patch.yaml
+kubectl apply -f k8s/ingress/ingress-nginx-pdb.yaml
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=180s
+```
+
+Expected result: `kubectl get pods -n ingress-nginx -o wide` shows one
+controller pod on every node, and `kubectl get pdb -n ingress-nginx` shows
+`MIN AVAILABLE 2`. Note that host ports 80/443 are mapped only to the
+control-plane node (see `infra/kind-cluster.yaml`), so external traffic
+always enters there; the extra replicas protect against pod failures and
+node drains, not against loss of the control-plane node itself.
+
+Install the Metrics Server:
+
+```bash
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 kubectl patch deployment metrics-server -n kube-system --type=json \
   -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
@@ -346,12 +376,16 @@ Supported overrides include `POSTGRES_PASSWORD`,
 `DESKTOP_PASSWORD`. The production Kustomization deliberately excludes the
 example Secret manifests committed under `k8s/`.
 
-Optionally generate a self-signed TLS certificate for the Guacamole ingress,
-so `https://hello.local/guacamole/` is also available (the plain
-`http://hello.local/guacamole/` route keeps working without it):
+Optionally generate self-signed TLS certificates for the Guacamole and Keycloak
+ingresses, so `https://hello.local/guacamole/` and
+`https://keycloak.local/auth/` are also available. The plain HTTP routes keep
+working without them. The scripts generate local development certificates with
+4096-bit RSA keys, SHA-256 signatures, Subject Alternative Names, and server
+authentication key usage:
 
 ```bash
 bash scripts/setup/generate-guacamole-tls.sh
+bash scripts/setup/generate-keycloak-tls.sh
 ```
 
 Generated values are never printed by the script. Retrieve the Keycloak admin
@@ -443,6 +477,16 @@ Testing overview:
 - `tests/guacamole/test-guacamole.sh` checks the Guacamole layer.
 - `.gitea/workflows/guacamole-tests.yaml` validates the Guacamole manifests and sync script in CI.
 
+Run the component test suites after the foundation checks. They validate the
+deployed desktop and Guacamole workloads end to end (readiness, service
+reachability, persistence, HPA/PDB/NetworkPolicy, self-healing) and may
+restart or delete single pods on purpose:
+
+```bash
+bash tests/desktop/test-desktop.sh
+bash tests/guacamole/test-guacamole.sh
+```
+
 ### 8. Access the Application
 
 Add the ingress hostnames to `/etc/hosts` (on Windows:
@@ -461,10 +505,10 @@ http://hello.local/guacamole/
 
 The browser is redirected to Keycloak for OIDC login. After successful
 authentication, the assigned "XFCE Desktop" connection is displayed and a
-desktop session can be started directly in the browser. If the self-signed
-TLS certificate was generated in step 6, the same interface is also available
-at `https://hello.local/guacamole/` (the browser shows a certificate warning
-for the self-signed certificate).
+desktop session can be started directly in the browser. If the self-signed TLS
+certificates were generated in step 6, Guacamole is also available at
+`https://hello.local/guacamole/` and Keycloak at `https://keycloak.local/auth/`
+(the browser shows a certificate warning for the self-signed certificates).
 
 See [docs/altynai/setup.md](docs/altynai/setup.md) and
 [docs/altynai/deployment.md](docs/altynai/deployment.md) for details on the

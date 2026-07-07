@@ -93,6 +93,16 @@ HPA_MIN=$(kubectl get hpa desktop-hpa -n "$NS" \
   && ok "desktop-hpa minReplicas: $HPA_MIN" \
   || fail "desktop-hpa minReplicas too low: ${HPA_MIN:-0}"
 
+PDB_MIN=$(kubectl get pdb desktop-pdb -n "$NS" \
+  -o jsonpath='{.spec.minAvailable}' 2>/dev/null || echo "")
+[ "${PDB_MIN:-0}" = "2" ] \
+  && ok "desktop-pdb exists with minAvailable: $PDB_MIN" \
+  || fail "desktop-pdb missing or minAvailable != 2 (got '${PDB_MIN:-missing}')"
+
+kubectl get networkpolicy desktop-netpol -n "$NS" &>/dev/null \
+  && ok "desktop-netpol NetworkPolicy exists" \
+  || fail "desktop-netpol NetworkPolicy missing"
+
 if [ -n "$DESKTOP_POD" ]; then
   MARKER="/home/.persist-test-$$"
   echo "  Testing persistence across pod restart (marker: $MARKER)..."

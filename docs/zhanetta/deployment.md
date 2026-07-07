@@ -20,6 +20,7 @@ The desktop backend consists of:
 - Kubernetes Service (ClusterIP on port 3389)
 - Horizontal Pod Autoscaler (HPA)
 - Kubernetes Secret (desktop credentials)
+- NetworkPolicy (restricts RDP ingress to guacd)
 
 ---
 
@@ -65,6 +66,8 @@ The Deployment ensures that the desktop container is running, while the Service 
 - `k8s/backend/desktop/service.yaml` — ClusterIP Service on port 3389
 - `k8s/backend/desktop/desktop-hpa.yaml` — HPA (min 3, max 5 replicas)
 - `k8s/backend/desktop/desktop-secret.yaml` — Secret for desktop user password
+- `k8s/backend/desktop/desktop-pdb.yaml` — PodDisruptionBudget (minAvailable: 2)
+- `k8s/backend/desktop/desktop-networkpolicy.yaml` — NetworkPolicy for the desktop pods
 
 ---
 
@@ -115,11 +118,13 @@ Or apply the file as-is for local/throwaway clusters:
 kubectl apply -f k8s/backend/desktop/desktop-secret.yaml
 ```
 
-### Step 5 — Apply the Deployment and Service
+### Step 5 — Apply the Deployment, Service, PDB and NetworkPolicy
 
 ```bash
 kubectl apply -f k8s/backend/desktop/deployment.yaml
 kubectl apply -f k8s/backend/desktop/service.yaml
+kubectl apply -f k8s/backend/desktop/desktop-pdb.yaml
+kubectl apply -f k8s/backend/desktop/desktop-networkpolicy.yaml
 ```
 
 ### Step 6 — Apply the HPA
@@ -178,7 +183,20 @@ The deployment includes two exec-based health probes that check whether the `xrd
 
 A TCP check on port 3389 alone is not enough: `xrdp` can keep the port open even after `xrdp-sesman` has died, which would silently break all new logins without the probes noticing.
 
+Startup ordering is handled in `entrypoint.sh`: instead of a fixed delay, it waits (up to 30 seconds) until `xrdp-sesman` is running and has created its control socket (`/run/xrdp/sockdir/sesman.socket` — xrdp 0.10 on Debian 13 uses a unix socket instead of the legacy TCP port 3350) before starting `xrdp`, and exits with an error otherwise so Kubernetes restarts the pod. The sesman log is also streamed to stdout, so session events (logins, session start/end, PAM errors) are visible via `kubectl logs`.
+
 Both probes set `timeoutSeconds: 5` (instead of the Kubernetes default of 1 second). Under heavy node CPU contention — e.g. right after the HPA scales multiple deployments at once — even a trivial command like `pgrep` can take longer than 1 second to fork/exec, which previously caused false-positive probe failures (`command timed out: "pgrep -x xrdp-sesman" timed out after 1s`) and unnecessary pod restarts even though `xrdp-sesman` was actually healthy. The liveness `failureThreshold` was also raised from 3 to 5 for the same reason, so a couple of slow checks during a load spike don't trigger an unnecessary restart.
+
+---
+
+## Security Configuration
+
+The desktop container must run as root: `xrdp-sesman` authenticates users via PAM and switches (setuid) to the per-user session account, and the `user-sync` component provisions Linux accounts with `useradd` inside the running pods. `runAsNonRoot` is therefore not possible for this workload. Instead, the deployment applies:
+
+- **seccomp** — the pod runs with the `RuntimeDefault` seccomp profile, which filters dangerous syscalls. This is the same profile Docker applies by default, under which the image was validated locally.
+- **Dropped capabilities** — `NET_RAW` is dropped at container level; a user desktop has no legitimate need to craft raw packets or sniff network traffic.
+- **NetworkPolicy** (`desktop-netpol`) — RDP ingress on port 3389 is only allowed from `guacd` (the production access path) and from desktop pods themselves (used by the automated in-cluster connectivity test). All other pods are blocked. Egress is left open because user desktop sessions may need outbound access; the NFS `/home` mount and the `kubectl exec` based user provisioning go through the kubelet, not the pod network, and are unaffected.
+- **Isolated home directories** — user homes are created with mode `0700` (`HOME_MODE` in `/etc/login.defs`), so users cannot read each other's files on the shared `/home` volume.
 
 ---
 
@@ -228,22 +246,18 @@ Browser → Ingress → Guacamole → guacd → desktop-service → Desktop cont
 
 ## Internal Connectivity Check
 
-The RDP port can be tested from inside the cluster using a temporary BusyBox pod.
-
-Command:
-```bash
-kubectl run rdp-test --image=busybox -n backend -it --rm -- sh
-```
-
-Inside the container:
+The NetworkPolicy `desktop-netpol` only allows RDP ingress from pods labelled
+`app: guacd` or `app: desktop`, so an unlabelled test pod (e.g. a temporary
+BusyBox pod) is blocked by design. Run the check from a desktop pod instead:
 
 ```bash
-nc -zv desktop-service 3389
+kubectl exec -n backend deploy/desktop-deployment -- \
+  bash -c 'exec 3<>/dev/tcp/desktop-service/3389 && echo open'
 ```
 
 Expected result:
 
-desktop-service (...) 3389 open
+open
 
 ---
 
