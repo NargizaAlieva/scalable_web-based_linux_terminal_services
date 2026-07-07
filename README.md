@@ -23,7 +23,7 @@ The system is split into a few main components:
 
 ## Team Members
 
-The project work was split by architecture layer. GitLab links are still to be filled by each member before final submission.
+The project work was split by architecture layer.
 
 | Name | GitLab | Responsibilities |
 | --- | --- | --- |
@@ -471,6 +471,16 @@ Testing overview:
 - `tests/desktop/test-desktop.sh` checks the desktop backend.
 - `tests/guacamole/test-guacamole.sh` checks the Guacamole layer.
 - `.gitea/workflows/guacamole-tests.yaml` validates the Guacamole manifests and sync script in CI.
+
+Run the component test suites after the foundation checks. They validate the
+deployed desktop and Guacamole workloads end to end (readiness, service
+reachability, persistence, HPA/PDB/NetworkPolicy, self-healing) and may
+restart or delete single pods on purpose:
+
+```bash
+bash tests/desktop/test-desktop.sh
+bash tests/guacamole/test-guacamole.sh
+```
 
 ### 8. Access the Application
 

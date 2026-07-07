@@ -538,6 +538,22 @@ failed to connect to the docker API
 
 Start Docker Desktop/Linux Docker Engine before using kind.
 
+### Cluster DNS broken after a Docker Desktop / host restart
+
+Symptom: pods run and services respond when addressed by ClusterIP, but name
+lookups fail inside pods — e.g. `tests/desktop/test-desktop.sh` reports
+`desktop-service:3389 not reachable via cluster DNS`, or `user-sync` cannot
+reach `postgres-cluster-rw.db.svc.cluster.local`. Cause: after the Docker/WSL
+VM restarts, kind nodes can keep stale DNS/conntrack state pointing at the old
+CoreDNS pod IPs. Fix:
+
+```bash
+kubectl rollout restart deployment coredns -n kube-system
+kubectl rollout restart daemonset kube-proxy -n kube-system
+```
+
+See also `docs/zhanetta/troubleshooting.md`.
+
 ### Local image cannot be pulled
 
 ```bash

@@ -47,7 +47,6 @@ chmod +x /home/desktopuser/.xsession
 
 /usr/sbin/xrdp-sesman &
 
-# xrdp 0.10 (Debian 13) uses a unix socket instead of TCP port 3350
 ready=0
 for i in $(seq 1 30); do
     if pgrep -x xrdp-sesman >/dev/null && [ -S /run/xrdp/sockdir/sesman.socket ]; then
