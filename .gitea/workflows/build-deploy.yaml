@@ -2,9 +2,8 @@ name: Build Push Deploy
 
 on:
   push:
-    branches:
-      - main
   pull_request:
+  workflow_dispatch:
 
 env:
   IMAGE_TAG: ${{ github.sha }}
@@ -23,6 +22,22 @@ jobs:
           test -f backend/user-sync/Dockerfile
           test -f backend/keycloak/Dockerfile
           test -f backend/postgres/Dockerfile
+
+      - name: Install Docker client if missing
+        run: |
+          set -eu
+          if ! command -v docker >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates curl docker.io
+          fi
+
+      - name: Build Docker images for validation
+        run: |
+          set -eu
+          docker build -t group7/desktop:ci backend/desktop
+          docker build -t group7/user-sync:ci backend/user-sync
+          docker build -t group7/keycloak-debian13:ci backend/keycloak
+          docker build -t group7/postgres-debian13:ci backend/postgres
 
       - name: Validate shell scripts
         run: |
@@ -103,11 +118,13 @@ jobs:
 
           docker build \
             -t "$REGISTRY/$OWNER/keycloak-debian13:${IMAGE_TAG}" \
+            -t "$REGISTRY/$OWNER/keycloak-debian13:latest" \
             -t "$REGISTRY/$OWNER/keycloak-debian13:26.6.3" \
             backend/keycloak
 
           docker build \
             -t "$REGISTRY/$OWNER/postgres-debian13:${IMAGE_TAG}" \
+            -t "$REGISTRY/$OWNER/postgres-debian13:latest" \
             -t "$REGISTRY/$OWNER/postgres-debian13:17.2" \
             backend/postgres
 
@@ -124,9 +141,11 @@ jobs:
           docker push "$REGISTRY/$OWNER/user-sync:latest"
 
           docker push "$REGISTRY/$OWNER/keycloak-debian13:${IMAGE_TAG}"
+          docker push "$REGISTRY/$OWNER/keycloak-debian13:latest"
           docker push "$REGISTRY/$OWNER/keycloak-debian13:26.6.3"
 
           docker push "$REGISTRY/$OWNER/postgres-debian13:${IMAGE_TAG}"
+          docker push "$REGISTRY/$OWNER/postgres-debian13:latest"
           docker push "$REGISTRY/$OWNER/postgres-debian13:17.2"
 
   deploy:
