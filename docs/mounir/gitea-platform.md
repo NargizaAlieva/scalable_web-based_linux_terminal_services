@@ -81,7 +81,7 @@ kubectl logs deployment/gitea-runner-deployment -n gitea -c runner
 
 Gitea packages are enabled in the deployment. After creating a user and repository, images can be pushed to the Gitea package registry with a personal access token.
 
-Example:
+Manual example:
 
 ```bash
 docker login gitea.local
@@ -91,10 +91,37 @@ docker push gitea.local/<user>/<repository>/desktop:latest
 
 For local kind testing without TLS, additional Docker daemon configuration may be required to allow `gitea.local` as an insecure registry.
 
+## Registry Use From Gitea Actions
+
+The automated workflow is `.gitea/workflows/build-deploy.yaml`. It expects these repository secrets:
+
+- `GITEA_REGISTRY`
+- `GITEA_USERNAME`
+- `GITEA_TOKEN`
+- `KUBECONFIG_B64`
+
+The workflow logs in to `GITEA_REGISTRY`, builds the project images and pushes them under the configured Gitea user or organization. It then decodes `KUBECONFIG_B64` and applies the production Kustomization:
+
+```bash
+kubectl apply --server-side -k ./k8s
+```
+
+Successful workflow evidence should show:
+
+- Docker login completed
+- `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` images built
+- commit-SHA image tags pushed
+- stable image tags pushed
+- Kubernetes manifests applied without dry-run
+- pods listed at the end of the deploy job
+
+The Kubernetes manifests currently still use local image names. For a full registry-based rollout, review and update those image references after confirming the exact package path used by the local Gitea registry.
+
 ## Manual Setup Still Required
 
 - Complete the first Gitea web setup.
 - Create or import the project repository.
 - Create a runner registration token.
 - Create personal access tokens for Git and OCI registry pushes.
+- Add the required repository secrets for `.gitea/workflows/build-deploy.yaml`.
 - Configure local Docker if `gitea.local` is used without TLS.

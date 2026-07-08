@@ -516,7 +516,7 @@ The main Person 1 evidence is in these areas:
 
 - Docker Compose development environment: `docker-compose.yml` and [docs/mounir/docker-compose-development.md](docs/mounir/docker-compose-development.md)
 - Gitea platform manifests: `k8s/devops/gitea/`
-- CI/CD workflow foundation: `.gitea/workflows/validate.yaml` and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md)
+- CI/CD workflow foundation: `.gitea/workflows/validate.yaml`, `.gitea/workflows/build-deploy.yaml` and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md)
 - Validation scripts: `scripts/smoke-test.sh`, `scripts/dns-test.sh` and `scripts/cluster-test.sh`
 - AI usage documentation: [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md)
 
@@ -583,7 +583,23 @@ kubectl apply -f k8s/devops/gitea/runner-pvc.yaml
 kubectl apply -f k8s/devops/gitea/runner-deployment.yaml
 ```
 
-CI/CD workflow files are stored in `.gitea/workflows/`. See [docs/mounir/gitea-platform.md](docs/mounir/gitea-platform.md) and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md).
+CI/CD workflow files are stored in `.gitea/workflows/`.
+
+Important workflows:
+
+- `.gitea/workflows/validate.yaml` validates shell scripts and foundation manifests on push and pull request.
+- `.gitea/workflows/build-deploy.yaml` validates pull requests and, on pushes to `main`, builds `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13`, pushes them to the Gitea OCI registry and runs `kubectl apply --server-side -k ./k8s`.
+
+Required repository secrets for the build/deploy workflow:
+
+- `GITEA_REGISTRY`
+- `GITEA_USERNAME`
+- `GITEA_TOKEN`
+- `KUBECONFIG_B64`
+
+Images are pushed with the commit SHA tag and a stable tag such as `latest`, `26.6.3` or `17.2`. The current Kubernetes manifests still use local image names for the kind deployment. For a fully registry-based rollout, review the manifest image references after confirming the exact registry package path in Gitea.
+
+See [docs/mounir/gitea-platform.md](docs/mounir/gitea-platform.md) and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md).
 
 ## Deployment Standards
 
