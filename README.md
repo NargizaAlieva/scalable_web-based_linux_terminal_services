@@ -128,9 +128,6 @@ Short explanation:
 
 Project documentation is organized by architecture layer and responsibility area.
 
-For the final pre-submission validation checklist and evidence log, see
-[docs/final-validation.md](docs/final-validation.md).
-
 ### AI Usage
 
 - [Mounir AI usage documentation](docs/mounir/ai-usage.md)
