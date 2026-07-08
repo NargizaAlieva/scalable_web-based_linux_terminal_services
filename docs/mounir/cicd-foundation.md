@@ -53,16 +53,17 @@ Before enabling real deployment jobs, the Gitea runner must have:
 
 ## Build Push Deploy Workflow
 
-`.gitea/workflows/build-deploy.yaml` is the real CI/CD workflow for the project foundation. It runs validation on pull requests and runs the build, push and deploy flow on pushes to `main`, once the Gitea runner and repository secrets are configured.
+`.gitea/workflows/build-deploy.yaml` is the real CI/CD workflow for the project foundation. It runs automatically on `push` and `pull_request`, and it can also be started manually with `workflow_dispatch`. Pull requests and branch pushes build the images for validation. Pushes to `main` also push the images to the Gitea registry and deploy the manifests, once the Gitea runner and repository secrets are configured.
 
 The workflow does the following:
 
 - checks out the repository
 - verifies that the required Dockerfiles exist
 - validates shell scripts and Kubernetes YAML structure
-- builds the `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` images
-- logs in to the Gitea OCI registry
-- pushes images with the commit SHA tag and a stable tag
+- builds the `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` images on every push, pull request and manual dispatch
+- logs in to the Gitea OCI registry on pushes to `main`
+- pushes images with the commit SHA tag and `latest`
+- also keeps stable version tags for `keycloak-debian13:26.6.3` and `postgres-debian13:17.2`
 - decodes a kubeconfig from a Gitea secret
 - deploys the Kubernetes manifests with `kubectl apply --server-side -k ./k8s`
 
@@ -74,8 +75,10 @@ Images are tagged like this:
 <GITEA_REGISTRY>/<GITEA_USERNAME>/user-sync:<commit-sha>
 <GITEA_REGISTRY>/<GITEA_USERNAME>/user-sync:latest
 <GITEA_REGISTRY>/<GITEA_USERNAME>/keycloak-debian13:<commit-sha>
+<GITEA_REGISTRY>/<GITEA_USERNAME>/keycloak-debian13:latest
 <GITEA_REGISTRY>/<GITEA_USERNAME>/keycloak-debian13:26.6.3
 <GITEA_REGISTRY>/<GITEA_USERNAME>/postgres-debian13:<commit-sha>
+<GITEA_REGISTRY>/<GITEA_USERNAME>/postgres-debian13:latest
 <GITEA_REGISTRY>/<GITEA_USERNAME>/postgres-debian13:17.2
 ```
 
@@ -98,11 +101,19 @@ On macOS, use:
 base64 < ~/.kube/config | tr -d '\n'
 ```
 
-## Manual Review Still Required
+## Deployment And Image Reference Notes
 
-The workflow pushes images to the Gitea registry and applies the Kubernetes manifests. The current Kubernetes manifests still use local image names such as `desktop:1.0`, `user-sync:1.0`, `keycloak-debian13:26.6.3` and `postgres-debian13:17.2`.
+The workflow pushes images to the Gitea registry and applies the Kubernetes manifests with a real deployment step, not only a dry-run:
 
-For a fully registry-based rollout, those image references should be changed to the pushed Gitea registry image names after the registry path has been confirmed in the local Gitea installation. This was left as a manual review step to avoid breaking the working kind deployment shortly before submission.
+```bash
+kubectl apply --server-side -k ./k8s
+```
+
+The current Kubernetes manifests still use local image names such as `desktop:1.0`, `user-sync:1.0`, `keycloak-debian13:26.6.3` and `postgres-debian13:17.2`.
+
+This is intentional for the final local kind deployment. The documented setup builds these images locally and loads them into kind, which avoids breaking the grading setup with private registry or insecure-registry pull issues. The CI/CD workflow still proves that the images can be built and pushed to the Gitea registry.
+
+For a fully registry-based rollout, those image references should be changed to the pushed Gitea registry image names after the registry path and image pull access from kind nodes have been confirmed. This was left as a manual review step to avoid breaking the working local deployment shortly before submission.
 
 ## Manual Setup Still Required
 
@@ -112,3 +123,11 @@ For a fully registry-based rollout, those image references should be changed to 
 - Push the repository to Gitea so workflows are visible.
 - Configure the `GITEA_REGISTRY`, `GITEA_USERNAME`, `GITEA_TOKEN` and `KUBECONFIG_B64` repository secrets.
 - Review whether the Kubernetes manifests should switch from local image names to registry image names.
+
+## Testing In Gitea
+
+If a Gitea runner is available, test the workflow like this:
+
+1. Push a feature branch or open a pull request. The workflow should build all four images but should not push or deploy.
+2. Merge or push to `main`. The workflow should build the images, log in to the registry, push `latest` and commit-SHA tags, then run `kubectl apply --server-side -k ./k8s`.
+3. Open the workflow run in Gitea Actions and capture the build, push and deploy logs as final evidence.

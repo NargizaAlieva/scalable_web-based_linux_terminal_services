@@ -100,7 +100,7 @@ The automated workflow is `.gitea/workflows/build-deploy.yaml`. It expects these
 - `GITEA_TOKEN`
 - `KUBECONFIG_B64`
 
-The workflow logs in to `GITEA_REGISTRY`, builds the project images and pushes them under the configured Gitea user or organization. It then decodes `KUBECONFIG_B64` and applies the production Kustomization:
+The workflow runs on push, pull request and manual dispatch. Pull requests and branch pushes build the project images for validation. Pushes to `main` also log in to `GITEA_REGISTRY`, push the images under the configured Gitea user or organization, decode `KUBECONFIG_B64` and apply the production Kustomization:
 
 ```bash
 kubectl apply --server-side -k ./k8s
@@ -111,11 +111,12 @@ Successful workflow evidence should show:
 - Docker login completed
 - `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` images built
 - commit-SHA image tags pushed
-- stable image tags pushed
+- `latest` image tags pushed
+- version tags pushed for Keycloak and PostgreSQL
 - Kubernetes manifests applied without dry-run
 - pods listed at the end of the deploy job
 
-The Kubernetes manifests currently still use local image names. For a full registry-based rollout, review and update those image references after confirming the exact package path used by the local Gitea registry.
+The Kubernetes manifests currently still use local image names so the documented kind deployment can keep using images loaded with `kind load docker-image`. A full registry-based rollout should only update those image references after the registry path and image pull access from kind nodes are confirmed.
 
 ## Manual Setup Still Required
 

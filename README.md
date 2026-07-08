@@ -591,7 +591,7 @@ CI/CD workflow files are stored in `.gitea/workflows/`.
 Important workflows:
 
 - `.gitea/workflows/validate.yaml` validates shell scripts and foundation manifests on push and pull request.
-- `.gitea/workflows/build-deploy.yaml` validates pull requests and, on pushes to `main`, builds `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13`, pushes them to the Gitea OCI registry and runs `kubectl apply --server-side -k ./k8s`.
+- `.gitea/workflows/build-deploy.yaml` runs on push, pull request and manual dispatch. It builds `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` for validation. On pushes to `main`, after a successful build, it logs in to the Gitea OCI registry, pushes the images and runs `kubectl apply --server-side -k ./k8s`.
 
 Required repository secrets for the build/deploy workflow:
 
@@ -600,7 +600,7 @@ Required repository secrets for the build/deploy workflow:
 - `GITEA_TOKEN`
 - `KUBECONFIG_B64`
 
-Images are pushed with the commit SHA tag and a stable tag such as `latest`, `26.6.3` or `17.2`. The current Kubernetes manifests still use local image names for the kind deployment. For a fully registry-based rollout, review the manifest image references after confirming the exact registry package path in Gitea.
+Images are pushed with the commit SHA tag and `latest`; Keycloak and PostgreSQL also keep their version tags. The current Kubernetes manifests still use local image names for the kind deployment so the documented local setup keeps working. For a fully registry-based rollout, review the manifest image references after confirming registry access from the kind nodes.
 
 See [docs/mounir/gitea-platform.md](docs/mounir/gitea-platform.md) and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md).
 
