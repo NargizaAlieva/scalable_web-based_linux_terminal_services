@@ -58,7 +58,7 @@ Before enabling real deployment jobs, the Gitea runner must have:
 The workflow does the following:
 
 - checks out the repository
-- verifies that the required Dockerfiles exist
+- verifies that the required Dockerfiles exist for `backend/desktop`, `backend/user-sync`, `backend/keycloak` and `backend/postgres`
 - validates shell scripts and Kubernetes YAML structure
 - builds the `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` images on every push, pull request and manual dispatch
 - logs in to the Gitea OCI registry on pushes to `main`
@@ -88,6 +88,8 @@ Required Gitea secrets:
 - `GITEA_USERNAME`: Gitea user or organization used as the image owner
 - `GITEA_TOKEN`: personal access token with package push permission
 - `KUBECONFIG_B64`: base64 encoded kubeconfig for the target cluster
+
+If one of the four Dockerfiles is missing, the workflow fails in the validation job. That should be treated as a manual review item instead of silently skipping an image.
 
 Create the kubeconfig secret value locally with:
 

@@ -118,6 +118,8 @@ Successful workflow evidence should show:
 
 The Kubernetes manifests currently still use local image names so the documented kind deployment can keep using images loaded with `kind load docker-image`. A full registry-based rollout should only update those image references after the registry path and image pull access from kind nodes are confirmed.
 
+If one of the expected Dockerfiles is removed or renamed, the workflow should fail and the image list must be reviewed manually.
+
 ## Manual Setup Still Required
 
 - Complete the first Gitea web setup.
