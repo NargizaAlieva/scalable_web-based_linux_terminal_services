@@ -1,6 +1,6 @@
 # AI Usage
 
-This document describes only my own AI usage for my contribution as Mounir Smai. It does not describe the work of the whole team. Other team members are responsible for documenting their own AI usage separately if they used AI.
+This document describes only my own AI usage for my contribution as Mounir Smai. It does not describe the work of the whole team. Other team members document their own AI usage separately.
 
 I used AI tools during development, but not as a replacement for the actual implementation and testing work.
 

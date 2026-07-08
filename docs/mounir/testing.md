@@ -89,7 +89,7 @@ This test can modify cluster state:
 - it scales `scaling-test-deployment`
 - it deletes one pod from the scaling test deployment
 
-Use it after the cluster is running and when it is acceptable to test Kubernetes self-healing behavior.
+Use it after the cluster is running and when it is acceptable to test Kubernetes self-healing behavior. For a completely read-only status check, use the manual `kubectl get ...` commands below instead.
 
 ## Manual Checks
 

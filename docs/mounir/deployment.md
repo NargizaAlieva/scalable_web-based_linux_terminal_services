@@ -126,8 +126,8 @@ kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
 docker build -t desktop:1.0 backend/desktop
 kind load docker-image desktop:1.0 --name group7-cluster
 
-docker build -t user-sync:latest backend/user-sync
-kind load docker-image user-sync:latest --name group7-cluster
+docker build -t user-sync:1.0 backend/user-sync
+kind load docker-image user-sync:1.0 --name group7-cluster
 ```
 
 If an image was not loaded, the affected pod usually shows `ImagePullBackOff` or `ErrImagePull`.

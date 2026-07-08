@@ -53,7 +53,7 @@ Before enabling real deployment jobs, the Gitea runner must have:
 
 ## Build Push Deploy Workflow
 
-`.gitea/workflows/build-deploy.yaml` is the real CI/CD workflow for the project foundation. It runs validation on pull requests and runs the full build, push and deploy flow on pushes to `main`.
+`.gitea/workflows/build-deploy.yaml` is the real CI/CD workflow for the project foundation. It runs validation on pull requests and runs the build, push and deploy flow on pushes to `main`, once the Gitea runner and repository secrets are configured.
 
 The workflow does the following:
 
