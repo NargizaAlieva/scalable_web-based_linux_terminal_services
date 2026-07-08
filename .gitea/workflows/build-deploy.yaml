@@ -1,0 +1,163 @@
+name: Build Push Deploy
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+env:
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required Dockerfiles
+        run: |
+          set -eu
+          test -f backend/desktop/Dockerfile
+          test -f backend/user-sync/Dockerfile
+          test -f backend/keycloak/Dockerfile
+          test -f backend/postgres/Dockerfile
+
+      - name: Validate shell scripts
+        run: |
+          set -eu
+          find scripts tests -type f -name "*.sh" -print -exec bash -n {} \;
+
+      - name: Validate Kubernetes manifests
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          files = [pathlib.Path("k8s/kustomization.yaml")]
+          files += sorted(pathlib.Path("k8s").rglob("*.yaml"))
+
+          failed = False
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if path.name == "kustomization.yaml":
+                  print(f"checked kustomization: {path}")
+                  continue
+              if "apiVersion:" not in text or "kind:" not in text:
+                  print(f"missing Kubernetes keys: {path}", file=sys.stderr)
+                  failed = True
+              else:
+                  print(f"checked yaml: {path}")
+
+          if failed:
+              sys.exit(1)
+          PY
+
+  build-and-push:
+    runs-on: ubuntu-latest
+    needs: validate
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check registry secrets
+        run: |
+          set -eu
+          test -n "${{ secrets.GITEA_REGISTRY }}"
+          test -n "${{ secrets.GITEA_USERNAME }}"
+          test -n "${{ secrets.GITEA_TOKEN }}"
+
+      - name: Install Docker client if missing
+        run: |
+          set -eu
+          if ! command -v docker >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates curl docker.io
+          fi
+
+      - name: Docker login to Gitea registry
+        run: |
+          set -eu
+          printf '%s' "${{ secrets.GITEA_TOKEN }}" | docker login "${{ secrets.GITEA_REGISTRY }}" \
+            --username "${{ secrets.GITEA_USERNAME }}" \
+            --password-stdin
+
+      - name: Build Docker images
+        run: |
+          set -eu
+          REGISTRY="${{ secrets.GITEA_REGISTRY }}"
+          OWNER="${{ secrets.GITEA_USERNAME }}"
+
+          docker build \
+            -t "$REGISTRY/$OWNER/desktop:${IMAGE_TAG}" \
+            -t "$REGISTRY/$OWNER/desktop:latest" \
+            backend/desktop
+
+          docker build \
+            -t "$REGISTRY/$OWNER/user-sync:${IMAGE_TAG}" \
+            -t "$REGISTRY/$OWNER/user-sync:latest" \
+            backend/user-sync
+
+          docker build \
+            -t "$REGISTRY/$OWNER/keycloak-debian13:${IMAGE_TAG}" \
+            -t "$REGISTRY/$OWNER/keycloak-debian13:26.6.3" \
+            backend/keycloak
+
+          docker build \
+            -t "$REGISTRY/$OWNER/postgres-debian13:${IMAGE_TAG}" \
+            -t "$REGISTRY/$OWNER/postgres-debian13:17.2" \
+            backend/postgres
+
+      - name: Push Docker images
+        run: |
+          set -eu
+          REGISTRY="${{ secrets.GITEA_REGISTRY }}"
+          OWNER="${{ secrets.GITEA_USERNAME }}"
+
+          docker push "$REGISTRY/$OWNER/desktop:${IMAGE_TAG}"
+          docker push "$REGISTRY/$OWNER/desktop:latest"
+
+          docker push "$REGISTRY/$OWNER/user-sync:${IMAGE_TAG}"
+          docker push "$REGISTRY/$OWNER/user-sync:latest"
+
+          docker push "$REGISTRY/$OWNER/keycloak-debian13:${IMAGE_TAG}"
+          docker push "$REGISTRY/$OWNER/keycloak-debian13:26.6.3"
+
+          docker push "$REGISTRY/$OWNER/postgres-debian13:${IMAGE_TAG}"
+          docker push "$REGISTRY/$OWNER/postgres-debian13:17.2"
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install kubectl
+        run: |
+          set -eu
+          if ! command -v curl >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates curl
+          fi
+          curl -fsSLo kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          mv kubectl /usr/local/bin/kubectl
+
+      - name: Configure kubeconfig
+        run: |
+          set -eu
+          test -n "${{ secrets.KUBECONFIG_B64 }}"
+          mkdir -p "$HOME/.kube"
+          printf '%s' "${{ secrets.KUBECONFIG_B64 }}" | base64 --decode > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+
+      - name: Apply Kubernetes manifests
+        run: |
+          set -eu
+          kubectl apply --server-side -k ./k8s
+          kubectl get pods -A
