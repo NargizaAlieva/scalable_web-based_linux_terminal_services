@@ -168,14 +168,17 @@ jobs:
           mv kubectl /usr/local/bin/kubectl
 
       - name: Configure kubeconfig
+        env:
+          KUBECONFIG: ${{ github.workspace }}/kubeconfig
         run: |
           set -eu
           test -n "${{ secrets.KUBECONFIG_B64 }}"
-          mkdir -p "$HOME/.kube"
-          printf '%s' "${{ secrets.KUBECONFIG_B64 }}" | base64 --decode > "$HOME/.kube/config"
-          chmod 600 "$HOME/.kube/config"
+          printf '%s' "${{ secrets.KUBECONFIG_B64 }}" | base64 --decode > "$KUBECONFIG"
+          chmod 600 "$KUBECONFIG"
 
       - name: Apply Kubernetes manifests
+        env:
+          KUBECONFIG: ${{ github.workspace }}/kubeconfig
         run: |
           set -eu
           kubectl apply --server-side -k ./k8s
