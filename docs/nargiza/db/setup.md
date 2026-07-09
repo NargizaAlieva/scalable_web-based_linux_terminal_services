@@ -440,7 +440,10 @@ backup:
   retentionPolicy: "7d"
   barmanObjectStore:
     destinationPath: s3://cnpg-backup/
-    endpointURL: http://minio-service.db.svc.cluster.local:9000
+    endpointURL: https://minio-service.db.svc.cluster.local:9000
+    endpointCA:
+      name: minio-tls
+      key: ca.crt
     s3Credentials:
       accessKeyId:
         name: minio-secret
@@ -451,6 +454,9 @@ backup:
 ```
 
 This config tells CNPG to write backups to the `cnpg-backup` bucket in MinIO.
+The connection uses HTTPS: MinIO serves the certificate from the `minio-tls`
+Secret (created by `scripts/setup/generate-minio-tls.sh`), and CNPG verifies
+it through the `endpointCA` reference.
 
 ---
 

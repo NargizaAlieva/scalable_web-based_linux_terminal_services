@@ -344,16 +344,23 @@ important when Keycloak is scaled to multiple replicas, because every replica
 opens database connections. Without a pool limit, scaling can exhaust the
 available PostgreSQL connections.
 
+The connection to PostgreSQL is encrypted and verified: `KC_DB_URL_PROPERTIES`
+sets `sslmode=verify-full`, and the CNPG CA certificate is mounted from the
+`postgres-ca` Secret, which `scripts/setup/sync-postgres-ca.sh` copies from the
+`db` namespace after the cluster is created. Keycloak pods stay in
+`ContainerCreating` until that Secret exists.
+
 Check the relevant environment variables in the Deployment:
 
 ```bash
-kubectl get deployment keycloak-deployment -n auth -o yaml | grep -E "KC_DB_POOL_MAX_SIZE|JGROUPS|jdbc|57800"
+kubectl get deployment keycloak-deployment -n auth -o yaml | grep -E "KC_DB_POOL_MAX_SIZE|KC_DB_URL_PROPERTIES|JGROUPS|jdbc|57800"
 ```
 
 Expected result:
 
 - `jdbc-ping` is configured for cluster discovery
 - `KC_DB_POOL_MAX_SIZE` is set
+- `KC_DB_URL_PROPERTIES` contains `sslmode=verify-full`
 - port `57800` is exposed or used for cluster communication
 
 ## 4.7 Verify Clustering Logs

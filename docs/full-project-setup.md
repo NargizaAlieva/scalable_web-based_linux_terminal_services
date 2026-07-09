@@ -223,10 +223,12 @@ bash scripts/setup/configure-secrets.sh
 
 When using PowerShell, kubectl may work correctly in PowerShell but not inside bash, because the bash environment may not see the same Kubernetes context.
 
-To avoid this, first export the active kubeconfig to a project-local file:
+To avoid this, first export the active kubeconfig to a project-local file.
+Use `Out-File -Encoding ascii`: in Windows PowerShell 5.1 a plain `>` writes
+UTF-16, which kubectl inside WSL cannot parse:
 
 ```powershell
-kubectl config view --raw > .kind-kubeconfig
+kubectl config view --raw | Out-File .kind-kubeconfig -Encoding ascii
 ```
 Verify that the exported kubeconfig points to the correct Kind cluster:
 
@@ -239,12 +241,15 @@ Expected output: `kind-group7-cluster`
 Then run the secret configuration script from PowerShell using the exported kubeconfig:
 
 ```powershell
-$repoWsl = (wsl wslpath -a (Get-Location).Path).Trim()
-bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/configure-secrets.sh"
+# Forward slashes survive the PowerShell -> WSL boundary; backslashes are
+# stripped by WSL and wslpath receives a broken path like C:NargizaHof...
+$winPath = (Get-Location).Path -replace '\\','/'
+$repoWsl = (wsl wslpath -a "$winPath").Trim()
+wsl bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/configure-secrets.sh"
 ```
 
-Run this from the repository root. PowerShell converts the current Windows path
-to the matching WSL/Linux path automatically.
+Run this from the repository root. The explicit `wsl` prefix matters: a bare
+`bash` can resolve to Git Bash, which has no `/mnt/c/...` paths.
 
 The script:
 
@@ -277,14 +282,44 @@ kubectl get secret keycloak-secret -n auth -o jsonpath='{.data.KEYCLOAK_ADMIN_PA
 [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String((kubectl get secret keycloak-secret -n auth -o jsonpath="{.data.KEYCLOAK_ADMIN_PASSWORD}")))
 ```
 
-## 8. Optional local TLS certificates
+## 8. TLS certificates
 
-Generate self-signed development certificates if you want the local ingresses to
-serve HTTPS as well as HTTP:
+Generate the TLS certificate for the in-cluster MinIO backup store. This step
+is required before deploying: the MinIO deployment mounts the resulting
+`minio-tls` Secret and will not start without it, and PostgreSQL verifies the
+certificate when it ships WAL archives and backups.
+
+Optionally also generate self-signed development certificates if you want the
+local ingresses to serve HTTPS as well as HTTP.
+
+### Linux / Git Bash / macOS
 
 ```bash
+# Required: MinIO backup store certificate
+bash scripts/setup/generate-minio-tls.sh
+
+# Optional: ingress certificates for keycloak.local and hello.local
 bash scripts/setup/generate-guacamole-tls.sh
 bash scripts/setup/generate-keycloak-tls.sh
+```
+
+### Windows PowerShell
+
+Run the scripts through WSL with the exported kubeconfig from section 7
+(`.kind-kubeconfig` must already exist). WSL is required here: under Git Bash
+the ingress certificate scripts fail because Git Bash rewrites the OpenSSL
+`-subj` argument into a Windows path.
+
+```powershell
+$winPath = (Get-Location).Path -replace '\\','/'
+$repoWsl = (wsl wslpath -a "$winPath").Trim()
+
+# Required: MinIO backup store certificate
+wsl bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/generate-minio-tls.sh"
+
+# Optional: ingress certificates for keycloak.local and hello.local
+wsl bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/generate-guacamole-tls.sh"
+wsl bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/generate-keycloak-tls.sh"
 ```
 
 These certificates are for local kind development only. The scripts generate
@@ -331,6 +366,24 @@ Expected result:
 - three Ready instances;
 - one current primary.
 
+Sync the PostgreSQL CA certificate into the auth namespace. Keycloak connects
+to PostgreSQL with `sslmode=verify-full` and its pods wait in
+`ContainerCreating` until this Secret exists.
+
+Linux / Git Bash / macOS:
+
+```bash
+bash scripts/setup/sync-postgres-ca.sh
+```
+
+Windows PowerShell (uses `.kind-kubeconfig` from section 7):
+
+```powershell
+$winPath = (Get-Location).Path -replace '\\','/'
+$repoWsl = (wsl wslpath -a "$winPath").Trim()
+wsl bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/sync-postgres-ca.sh"
+```
+
 Enable the immediate and daily backup only after MinIO and PostgreSQL are
 ready:
 
@@ -351,14 +404,17 @@ bash scripts/setup/init-guacamole-db.sh
 ### Windows PowerShell
 
 ```powershell
-kubectl config view --raw > .kind-kubeconfig
+kubectl config view --raw | Out-File .kind-kubeconfig -Encoding ascii
 
-$repoWsl = (wsl wslpath -a (Get-Location).Path).Trim()
-bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/init-guacamole-db.sh"
+# Forward slashes survive the PowerShell -> WSL boundary; backslashes are
+# stripped by WSL and wslpath receives a broken path like C:NargizaHof...
+$winPath = (Get-Location).Path -replace '\\','/'
+$repoWsl = (wsl wslpath -a "$winPath").Trim()
+wsl bash -lc "cd '$repoWsl' && export KUBECONFIG='$repoWsl/.kind-kubeconfig' && bash scripts/setup/init-guacamole-db.sh"
 ```
 
-Run this from the repository root. PowerShell converts the current Windows path
-to the matching WSL/Linux path automatically.
+Run this from the repository root. The explicit `wsl` prefix matters: a bare
+`bash` can resolve to Git Bash, which has no `/mnt/c/...` paths.
 
 The script discovers the current primary, loads the upstream schema only when
 it is absent, and reapplies the idempotent project setup.

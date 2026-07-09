@@ -465,10 +465,10 @@ The backup target is:
 s3://cnpg-backup/
 ```
 
-The MinIO endpoint is:
+The MinIO endpoint is (TLS, verified against the `minio-tls` CA):
 
 ```text
-http://minio-service.db.svc.cluster.local:9000
+https://minio-service.db.svc.cluster.local:9000
 ```
 
 Credentials are read from:

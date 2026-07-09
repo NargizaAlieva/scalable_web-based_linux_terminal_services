@@ -376,6 +376,15 @@ Supported overrides include `POSTGRES_PASSWORD`,
 `DESKTOP_PASSWORD`. The production Kustomization deliberately excludes the
 example Secret manifests committed under `k8s/`.
 
+Generate the TLS certificate for the in-cluster MinIO backup store. This step
+is required: the MinIO deployment mounts the resulting `minio-tls` Secret and
+PostgreSQL WAL archiving verifies it, so backups never travel over plaintext
+HTTP:
+
+```bash
+bash scripts/setup/generate-minio-tls.sh
+```
+
 Optionally generate self-signed TLS certificates for the Guacamole and Keycloak
 ingresses, so `https://hello.local/guacamole/` and
 `https://keycloak.local/auth/` are also available. The plain HTTP routes keep
@@ -418,6 +427,14 @@ Expected:
 ```
 NAME               INSTANCES   READY   STATUS                    PRIMARY
 postgres-cluster   3           3       Cluster in healthy state   postgres-cluster-1
+```
+
+Sync the PostgreSQL CA certificate into the auth namespace. Keycloak connects
+to PostgreSQL with `sslmode=verify-full` and its pods wait in
+`ContainerCreating` until this Secret exists:
+
+```bash
+bash scripts/setup/sync-postgres-ca.sh
 ```
 
 Once MinIO and PostgreSQL are ready, enable the immediate and daily database
