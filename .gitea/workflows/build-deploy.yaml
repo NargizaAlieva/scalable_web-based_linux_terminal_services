@@ -81,9 +81,9 @@ jobs:
       - name: Check registry secrets
         run: |
           set -eu
-          test -n "${{ secrets.GITEA_REGISTRY }}"
-          test -n "${{ secrets.GITEA_USERNAME }}"
-          test -n "${{ secrets.GITEA_TOKEN }}"
+          test -n "${{ secrets.REGISTRY }}"
+          test -n "${{ secrets.REGISTRY_USER }}"
+          test -n "${{ secrets.REGISTRY_TOKEN }}"
 
       - name: Install Docker client if missing
         run: |
@@ -96,15 +96,15 @@ jobs:
       - name: Docker login to Gitea registry
         run: |
           set -eu
-          printf '%s' "${{ secrets.GITEA_TOKEN }}" | docker login "${{ secrets.GITEA_REGISTRY }}" \
-            --username "${{ secrets.GITEA_USERNAME }}" \
+          printf '%s' "${{ secrets.REGISTRY_TOKEN }}" | docker login "${{ secrets.REGISTRY }}" \
+            --username "${{ secrets.REGISTRY_USER }}" \
             --password-stdin
 
       - name: Build Docker images
         run: |
           set -eu
-          REGISTRY="${{ secrets.GITEA_REGISTRY }}"
-          OWNER="${{ secrets.GITEA_USERNAME }}"
+          REGISTRY="${{ secrets.REGISTRY }}"
+          OWNER="${{ secrets.REGISTRY_USER }}"
 
           docker build \
             -t "$REGISTRY/$OWNER/desktop:${IMAGE_TAG}" \
@@ -131,8 +131,8 @@ jobs:
       - name: Push Docker images
         run: |
           set -eu
-          REGISTRY="${{ secrets.GITEA_REGISTRY }}"
-          OWNER="${{ secrets.GITEA_USERNAME }}"
+          REGISTRY="${{ secrets.REGISTRY }}"
+          OWNER="${{ secrets.REGISTRY_USER }}"
 
           docker push "$REGISTRY/$OWNER/desktop:${IMAGE_TAG}"
           docker push "$REGISTRY/$OWNER/desktop:latest"
