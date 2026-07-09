@@ -70,6 +70,9 @@ spec:
             - name: KC_DB_URL_DATABASE
               value: postgres_db
 
+            - name: KC_DB_URL_PROPERTIES
+              value: "?sslmode=verify-full&sslrootcert=/etc/postgres-ca/ca.crt"
+
             - name: KC_DB_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -141,6 +144,9 @@ spec:
             - name: keycloak-realm
               mountPath: /opt/keycloak/data/import/group7-realm.json
               subPath: group7-realm.json
+            - name: postgres-ca
+              mountPath: /etc/postgres-ca
+              readOnly: true
 
           resources:
             requests:
@@ -154,3 +160,6 @@ spec:
         - name: keycloak-realm
           configMap:
             name: keycloak-realm-config
+        - name: postgres-ca
+          secret:
+            secretName: postgres-ca
