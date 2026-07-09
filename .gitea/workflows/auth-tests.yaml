@@ -128,16 +128,22 @@ jobs:
           if realm.get("bruteForceProtected") is not True:
               errors.append("Keycloak brute-force protection must be enabled")
           if not any(
-              mapper.get("protocolMapper") == "oidc-usermodel-realm-role-mapper"
+              mapper.get("protocolMapper") == "oidc-group-membership-mapper"
               and mapper.get("config", {}).get("claim.name") == "groups"
               for mapper in client.get("protocolMappers", [])
           ):
-              errors.append("Guacamole client must emit realm roles as groups")
+              errors.append(
+                  "Guacamole client must emit group membership as the groups claim"
+              )
+          if "/all-users" not in realm.get("defaultGroups", []):
+              errors.append(
+                  "/all-users must be a default group so new users get access"
+              )
 
           if errors:
               print("[FAIL] " + "; ".join(errors), file=sys.stderr)
               sys.exit(1)
-          print("[OK] implicit OIDC flow, brute-force protection and groups claim")
+          print("[OK] implicit OIDC flow, brute-force protection, groups claim and default group")
           PY
 
       - name: Verify auth scaling and user provisioning contract

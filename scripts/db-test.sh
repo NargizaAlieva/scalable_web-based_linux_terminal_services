@@ -89,6 +89,7 @@ if [ -n "$NEW_PRIMARY" ]; then
     env PGPASSWORD="$PG_SUPER_PASS" \
     psql -h 127.0.0.1 -U postgres -d postgres -t \
     -c "SELECT COUNT(*) FROM _test_persistence;" 2>/dev/null | tr -d ' \n' || echo 0)
+  COUNT="${COUNT:-0}"
   if [ "${SKIP_DESTRUCTIVE_TESTS:-false}" = "true" ]; then
     [ "$COUNT" -gt 0 ] \
       && ok "PostgreSQL persistence check passed without failover ($COUNT rows)" \

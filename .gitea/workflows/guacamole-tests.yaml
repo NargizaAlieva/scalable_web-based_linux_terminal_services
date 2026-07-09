@@ -195,12 +195,8 @@ jobs:
           if "OPENID_GROUPS_CLAIM_TYPE" not in deployment or "value: \"groups\"" not in deployment:
               errors.append("Guacamole does not read the OIDC groups claim")
 
-          default_role = next(
-              role for role in realm["roles"]["realm"]
-              if role["name"] == "default-roles-group7"
-          )
-          if "all-users" not in default_role["composites"]["realm"]:
-              errors.append("all-users is not assigned through the default realm role")
+          if "/all-users" not in realm.get("defaultGroups", []):
+              errors.append("/all-users is not a default group")
 
           client = next(client for client in realm["clients"] if client["clientId"] == "guacamole")
           mappers = client.get("protocolMappers", [])
