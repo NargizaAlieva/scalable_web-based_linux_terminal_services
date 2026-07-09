@@ -7,6 +7,9 @@ on:
 
 env:
   IMAGE_TAG: ${{ github.sha }}
+  # Job containers run inside the runner's dind sidecar; the docker daemon
+  # is reachable on the dind bridge gateway, not on a unix socket.
+  DOCKER_HOST: tcp://172.17.0.1:2375
 
 jobs:
   validate:
