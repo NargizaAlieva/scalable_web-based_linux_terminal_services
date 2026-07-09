@@ -650,6 +650,7 @@ kubectl rollout restart deployment/guacamole-deployment -n backend
 kubectl logs -n backend deployment/guacamole-deployment --tail=200
 ```
 
+
 ### OIDC redirects fail
 
 Verify:

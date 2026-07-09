@@ -313,11 +313,21 @@ all-users
 
 This group is granted `READ` permission on the shared desktop connection.
 
-Keycloak is configured so that users receive `all-users` through the default
-role/group configuration, and the group is exposed to Guacamole through the OIDC
-`groups` claim.
+On the Keycloak side the mechanism is a **default group**: the realm defines
+the group `/all-users` and lists it under `defaultGroups`, so every newly
+created user joins it automatically. A group membership protocol mapper on the
+`guacamole` client exposes the membership through the OIDC `groups` claim.
 
-At login time, Guacamole reads the group information from the OIDC token.
+Important: this must be a group, not a role. An earlier variant placed an
+`all-users` realm role inside the default role composite, but composite roles
+never reach the `groups` claim, so access silently worked only for users with
+a manually assigned role. The default group does not have this limitation.
+
+At login time, Guacamole reads the group information from the OIDC token. The
+Guacamole deployment sets `POSTGRESQL_AUTO_CREATE_ACCOUNTS: "true"`, so the
+JDBC extension creates a database row for each SSO user on first login —
+without it, Guacamole refuses to authorize users that have no database entry,
+regardless of the groups in the token.
 
 Because of this:
 
@@ -550,6 +560,12 @@ This confirms the full chain:
 Keycloak user -> OIDC group -> Guacamole access -> Linux account -> RDP session
 ```
 
+Note: each user can hold only one active desktop session at a time
+(`max_connections_per_user = 1` in `sql/guacamole-setup.sql`). A second login
+attempt by the same user shows Guacamole's "maximum number of simultaneous
+connections" message until the first session is closed. Parallel access is
+tested with different users, not with several windows of the same user.
+
 ---
 
 # Final Workflow
@@ -558,7 +574,7 @@ The final automatic provisioning workflow is:
 
 ```text
 1. User is created in Keycloak
-2. User gets the default all-users group/claim
+2. User automatically joins the default group /all-users
 3. user-sync reads users from Keycloak every 30 seconds
 4. user-sync creates matching Linux users inside desktop pods
 5. User opens Guacamole

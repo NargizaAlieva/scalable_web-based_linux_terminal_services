@@ -11,6 +11,12 @@ WHERE NOT EXISTS (
 );
 
 -- max_connections_per_user is a real column on guacamole_connection, not a parameter.
+-- One active session per user (standard terminal-service semantics): a second
+-- RDP login as the same Linux user would steal the existing xrdp session, and
+-- parallel sessions landing on different desktop pods would write to the same
+-- NFS home directory concurrently. A second login attempt shows Guacamole's
+-- "maximum number of simultaneous connections" error until the first
+-- connection is closed.
 UPDATE guacamole_connection
 SET max_connections_per_user = 1
 WHERE connection_name = 'XFCE Desktop'

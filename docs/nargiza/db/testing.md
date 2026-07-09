@@ -179,7 +179,7 @@ client pod.
 Command:
 
 ```bash
-kubectl run postgres-client --rm -it --image=postgres:16 -n db -- bash
+kubectl run postgres-client --rm -it --image=postgres:17-trixie -n db -- bash
 ```
 
 Inside the client pod:
