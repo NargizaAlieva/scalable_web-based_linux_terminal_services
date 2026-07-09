@@ -27,13 +27,18 @@ spec:
             - |
               set -eu
 
-              until mc alias set local http://minio-service.db.svc.cluster.local:9000 "$ACCESS_KEY" "$SECRET_KEY"; do
+              until mc alias set local https://minio-service.db.svc.cluster.local:9000 "$ACCESS_KEY" "$SECRET_KEY"; do
                 echo "Waiting for MinIO..."
                 sleep 5
               done
 
               mc mb --ignore-existing local/cnpg-backup
               echo "Bucket cnpg-backup ready."
+          volumeMounts:
+            - name: minio-ca
+              mountPath: /root/.mc/certs/CAs/ca.crt
+              subPath: ca.crt
+              readOnly: true
           env:
             - name: ACCESS_KEY
               valueFrom:
@@ -52,3 +57,10 @@ spec:
             limits:
               cpu: "200m"
               memory: "128Mi"
+      volumes:
+        - name: minio-ca
+          secret:
+            secretName: minio-tls
+            items:
+              - key: ca.crt
+                path: ca.crt

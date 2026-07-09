@@ -21,7 +21,10 @@ spec:
     - name: postgres-backup
       barmanObjectStore:
         destinationPath: s3://cnpg-backup/
-        endpointURL: http://minio-service.db.svc.cluster.local:9000
+        endpointURL: https://minio-service.db.svc.cluster.local:9000
+        endpointCA:
+          name: minio-tls
+          key: ca.crt
         serverName: postgres-cluster
         s3Credentials:
           accessKeyId:
