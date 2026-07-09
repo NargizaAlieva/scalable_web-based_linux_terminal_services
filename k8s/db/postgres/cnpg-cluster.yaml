@@ -21,11 +21,20 @@ spec:
         - "CREATE DATABASE guacamole_db OWNER postgres_user;"
         - "GRANT ALL PRIVILEGES ON DATABASE guacamole_db TO postgres_user;"
 
+  enableSuperuserAccess: true
   superuserSecret:
     name: postgres-superuser-secret
 
   storage:
     size: 1Gi
+
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
 
   postgresql:
     parameters:
@@ -36,7 +45,10 @@ spec:
     retentionPolicy: "7d"
     barmanObjectStore:
       destinationPath: s3://cnpg-backup/
-      endpointURL: http://minio-service.db.svc.cluster.local:9000
+      endpointURL: https://minio-service.db.svc.cluster.local:9000
+      endpointCA:
+        name: minio-tls
+        key: ca.crt
       s3Credentials:
         accessKeyId:
           name: minio-secret
