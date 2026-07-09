@@ -579,6 +579,12 @@ It allows access from:
 
 This reduces unnecessary access to the database layer.
 
+Known limitation: kind's default CNI (kindnet) does not enforce
+NetworkPolicy, so in the local kind cluster these rules are not actually
+applied to traffic. The manifests document the intended access model and
+become effective on any cluster with a policy-capable CNI (for example
+Calico or Cilium).
+
 ---
 
 # Summary
