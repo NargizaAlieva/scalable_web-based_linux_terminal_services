@@ -70,6 +70,7 @@ services:
       POSTGRESQL_DATABASE: guacamole_db
       POSTGRESQL_USERNAME: postgres_user
       POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres}
+      POSTGRESQL_AUTO_CREATE_ACCOUNTS: "true"
       OPENID_ENABLED: "true"
       OPENID_CLIENT_ID: guacamole
       OPENID_CLIENT_SECRET: ${GUACAMOLE_OIDC_CLIENT_SECRET:-replace-with-keycloak-guacamole-client-secret}

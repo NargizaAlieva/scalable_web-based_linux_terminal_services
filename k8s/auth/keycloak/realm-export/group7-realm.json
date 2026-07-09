@@ -446,7 +446,11 @@
         }
       ],
       "realmRoles": [
-        "user"
+        "user",
+        "all-users"
+      ],
+      "groups": [
+        "/all-users"
       ]
     },
     {
@@ -462,10 +466,25 @@
       ],
       "realmRoles": [
         "admin"
+      ],
+      "groups": [
+        "/all-users"
       ]
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "name": "all-users",
+      "path": "/all-users",
+      "attributes": {},
+      "realmRoles": [],
+      "clientRoles": {},
+      "subGroups": []
+    }
+  ],
+  "defaultGroups": [
+    "/all-users"
+  ],
   "defaultRole": {
     "id": "b1dbbcbe-64c8-4f9a-863f-ccb255cf0e7a",
     "name": "default-roles-group7",
@@ -777,15 +796,14 @@
           "id": "18d67db6-7c41-42cf-ae71-e22ff87b4628",
           "name": "guacamole-groups",
           "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "protocolMapper": "oidc-group-membership-mapper",
           "consentRequired": false,
           "config": {
-            "multivalued": "true",
+            "full.path": "false",
             "id.token.claim": "true",
             "access.token.claim": "true",
             "userinfo.token.claim": "true",
-            "claim.name": "groups",
-            "jsonType.label": "String"
+            "claim.name": "groups"
           }
         }
       ],

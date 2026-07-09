@@ -97,6 +97,9 @@ spec:
                   name: guacamole-db-secret
                   key: POSTGRESQL_PASSWORD
 
+            - name: POSTGRESQL_AUTO_CREATE_ACCOUNTS
+              value: "true"
+
             - name: OPENID_ENABLED
               value: "true"
 

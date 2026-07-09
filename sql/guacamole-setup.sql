@@ -1,6 +1,3 @@
--- Guacamole Setup Script
--- Safe to run multiple times.
-
 -- Create the shared RDP connection pointing to our desktop pods.
 -- Use WHERE NOT EXISTS because parent_id is NULL and PostgreSQL does not
 -- consider NULL equal in unique constraints, so ON CONFLICT would not trigger.
@@ -65,8 +62,9 @@ ON CONFLICT (connection_id, parameter_name)
 DO UPDATE SET parameter_value = EXCLUDED.parameter_value;
 
 -- Create the database-side "all-users" group.
--- Keycloak includes all-users in the default role composite so every user
--- receives it automatically via the OIDC groups claim.
+-- Keycloak has a matching default group (/all-users): every user joins it
+-- automatically and a group membership mapper exposes it through the OIDC
+-- groups claim.
 INSERT INTO guacamole_entity (name, type)
 VALUES ('all-users', 'USER_GROUP')
 ON CONFLICT (type, name) DO NOTHING;
