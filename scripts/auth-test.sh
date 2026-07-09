@@ -60,7 +60,7 @@ kubectl auth can-i list pods -n backend \
   && ok "user-sync RBAC: can list backend pods" \
   || fail "user-sync RBAC: cannot list backend pods"
 
-kubectl auth can-i create pods/exec -n backend \
+kubectl auth can-i create pods --subresource=exec -n backend \
   --as=system:serviceaccount:auth:user-sync-sa >/dev/null 2>&1 \
   && ok "user-sync RBAC: can exec into backend pods" \
   || fail "user-sync RBAC: cannot exec into backend pods"
