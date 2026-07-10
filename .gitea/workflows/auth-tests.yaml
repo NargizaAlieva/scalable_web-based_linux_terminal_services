@@ -146,6 +146,48 @@ jobs:
           print("[OK] implicit OIDC flow, brute-force protection, groups claim and default group")
           PY
 
+      - name: Verify Keycloak verifies the PostgreSQL certificate
+        run: |
+          set -eu
+          grep -Fq 'sslmode=verify-full' k8s/auth/keycloak/deployment.yaml \
+            || { echo "[FAIL] KC_DB_URL_PROPERTIES must keep sslmode=verify-full" >&2; exit 1; }
+          grep -Fq 'secretName: postgres-ca' k8s/auth/keycloak/deployment.yaml \
+            || { echo "[FAIL] the postgres-ca Secret mount is required for verify-full" >&2; exit 1; }
+          echo "[OK] database connection uses verify-full with the CNPG CA"
+
+      - name: Verify the two realm files stay in sync
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import json, pathlib, sys
+
+          export = json.loads(pathlib.Path(
+              "k8s/auth/keycloak/realm-export/group7-realm.json"
+          ).read_text())
+
+          # The ConfigMap embeds the same JSON as a block scalar indented by
+          # four spaces; extract it without a YAML parser.
+          lines = pathlib.Path(
+              "k8s/auth/keycloak/realm-configmap.yaml"
+          ).read_text().splitlines()
+          start = next(i for i, l in enumerate(lines)
+                       if "group7-realm.json: |-" in l) + 1
+          body = []
+          for line in lines[start:]:
+              if line == "" or line.startswith("    "):
+                  body.append(line[4:])
+              else:
+                  break
+          embedded = json.loads("\n".join(body))
+
+          if embedded != export:
+              print("[FAIL] realm-configmap.yaml and realm-export/group7-realm.json differ — "
+                    "the Kubernetes and Compose environments would import different realms",
+                    file=sys.stderr)
+              sys.exit(1)
+          print("[OK] embedded ConfigMap realm matches the export file")
+          PY
+
       - name: Verify auth scaling and user provisioning contract
         run: |
           set -eu

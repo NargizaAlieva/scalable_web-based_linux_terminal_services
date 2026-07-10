@@ -88,6 +88,24 @@ jobs:
           else:
               print("[OK] WAL compression: gzip")
 
+          if "enableSuperuserAccess: true" not in text:
+              print("[FAIL] enableSuperuserAccess missing — CNPG silently ignores superuserSecret without it", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] superuser password access enabled")
+
+          if "endpointURL: https://" not in text:
+              print("[FAIL] backups must ship to MinIO over HTTPS", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] backup endpoint uses HTTPS")
+
+          if "endpointCA:" not in text:
+              print("[FAIL] endpointCA missing — CNPG cannot verify the MinIO certificate", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] backup endpoint CA verification configured")
+
           sys.exit(1 if failed else 0)
           PY
 
@@ -190,6 +208,18 @@ jobs:
               failed = True
           else:
               print("[OK] MinIO deployment strategy: Recreate")
+
+          if "/root/.minio/certs" not in text:
+              print("[FAIL] MinIO TLS certificates not mounted — backups would fall back to plaintext HTTP", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] MinIO TLS certificates mounted")
+
+          if "scheme: HTTPS" not in text:
+              print("[FAIL] MinIO probes must use HTTPS once TLS is enabled", file=sys.stderr)
+              failed = True
+          else:
+              print("[OK] MinIO probes use HTTPS")
 
           sys.exit(1 if failed else 0)
           PY

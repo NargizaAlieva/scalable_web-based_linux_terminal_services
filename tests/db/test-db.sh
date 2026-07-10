@@ -6,6 +6,8 @@ fail() { echo "  [FAIL] $1"; FAIL=$((FAIL+1)); }
 
 echo "=== Database Tests (PostgreSQL + MinIO) ==="
 
+# --- Credentials from Kubernetes Secrets ---
+
 PG_SUPER_PASS=$(kubectl get secret -n db postgres-superuser-secret -o jsonpath='{.data.password}' | base64 -d)
 PG_APP_PASS=$(kubectl get secret -n db postgres-app-secret -o jsonpath='{.data.password}' | base64 -d)
 
@@ -16,12 +18,16 @@ if [ -z "$PG_SUPER_PASS" ] || [ -z "$PG_APP_PASS" ]; then
   exit 1
 fi
 
+# --- Cluster health: all three instances ready ---
+
 PG_READY=$(kubectl get pods -n db -l cnpg.io/cluster=postgres-cluster \
   -o jsonpath='{range .items[*]}{.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null \
   | grep -c true || true)
 [ "$PG_READY" -ge 3 ] \
   && ok "PostgreSQL ready instances: $PG_READY" \
   || fail "Expected 3 ready PostgreSQL instances, got $PG_READY"
+
+# --- Write path on the current primary ---
 
 PG_PRIMARY=$(kubectl get cluster postgres-cluster -n db -o jsonpath='{.status.currentPrimary}' 2>/dev/null || true)
 if [ -z "$PG_PRIMARY" ]; then
@@ -42,11 +48,15 @@ else
     || fail "PostgreSQL insert failed"
 fi
 
+# --- Replication ---
+
 PG_REPLICAS=$(kubectl get pods -n db -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=replica \
   --no-headers 2>/dev/null | grep -c . || true)
 [ "$PG_REPLICAS" -ge 1 ] \
   && ok "PostgreSQL replicas: $PG_REPLICAS" \
   || fail "No PostgreSQL replicas running"
+
+# --- Failover: delete the primary, wait for a new one (skippable) ---
 
 if [ -z "$PG_PRIMARY" ]; then
   fail "PostgreSQL failover skipped: no primary found"
@@ -83,6 +93,8 @@ else
     NEW_PRIMARY="$PG_PRIMARY"
   fi
 fi
+
+# --- Post-failover: data survival, both databases, cluster healed ---
 
 if [ -n "$NEW_PRIMARY" ]; then
   COUNT=$(kubectl exec -n db "$NEW_PRIMARY" -- \
@@ -134,6 +146,8 @@ else
   fail "postgres_db check skipped: no primary available"
 fi
 
+# --- MinIO backup store ---
+
 MINIO_READY=$(kubectl get pods -n db -l app=minio \
   -o jsonpath='{range .items[*]}{.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null \
   | grep -c true || true)
@@ -149,6 +163,8 @@ else
   echo "  [INFO] minio-init job not found (may have been cleaned up by TTL) — skipping job check"
 fi
 
+# --- Backups: schedule exists and at least one completed ---
+
 kubectl get scheduledbackup postgres-scheduled-backup -n db &>/dev/null \
   && ok "ScheduledBackup postgres-scheduled-backup exists" \
   || fail "ScheduledBackup postgres-scheduled-backup missing"
@@ -157,6 +173,71 @@ BACKUPS=$(kubectl get backup -n db --no-headers 2>/dev/null | grep -c "completed
 [ "$BACKUPS" -ge 1 ] \
   && ok "Completed backups found: $BACKUPS" \
   || fail "No completed backups yet — wait for ScheduledBackup or check CNPG backup status"
+
+# --- TLS: application connections are encrypted ---
+
+PG_NOW=$(kubectl get cluster postgres-cluster -n db -o jsonpath='{.status.currentPrimary}' 2>/dev/null || true)
+if [ -z "$PG_NOW" ]; then
+  fail "TLS check skipped: no primary available"
+  fail "Guacamole permission check skipped: no primary available"
+else
+  TLS_ON=$(kubectl exec -n db "$PG_NOW" -- \
+    env PGPASSWORD="$PG_SUPER_PASS" \
+    psql -h 127.0.0.1 -U postgres -d postgres -tAc \
+    "SELECT count(*) FROM pg_stat_ssl s JOIN pg_stat_activity a USING(pid)
+     WHERE a.usename='postgres_user' AND s.ssl;" 2>/dev/null | tr -d '[:space:]')
+  TLS_OFF=$(kubectl exec -n db "$PG_NOW" -- \
+    env PGPASSWORD="$PG_SUPER_PASS" \
+    psql -h 127.0.0.1 -U postgres -d postgres -tAc \
+    "SELECT count(*) FROM pg_stat_ssl s JOIN pg_stat_activity a USING(pid)
+     WHERE a.usename='postgres_user' AND NOT s.ssl;" 2>/dev/null | tr -d '[:space:]')
+  if [ "${TLS_ON:-0}" -ge 1 ] && [ "${TLS_OFF:-1}" = "0" ]; then
+    ok "TLS: $TLS_ON application connections encrypted, none plaintext"
+  else
+    fail "TLS: expected encrypted-only app connections (ssl=$TLS_ON, plaintext=$TLS_OFF)"
+  fi
+
+# --- Guacamole access chain: all-users has READ on the shared desktop ---
+
+  PERM=$(kubectl exec -n db "$PG_NOW" -- \
+    env PGPASSWORD="$PG_APP_PASS" \
+    psql -h 127.0.0.1 -U postgres_user -d guacamole_db -tAc \
+    "SELECT count(*) FROM guacamole_connection_permission p
+     JOIN guacamole_entity e ON e.entity_id = p.entity_id
+     JOIN guacamole_connection c ON c.connection_id = p.connection_id
+     WHERE e.name='all-users' AND e.type='USER_GROUP'
+       AND p.permission='READ' AND c.connection_name='XFCE Desktop';" 2>/dev/null | tr -d '[:space:]')
+  [ "${PERM:-0}" -ge 1 ] \
+    && ok "Guacamole access chain: all-users group has READ on XFCE Desktop" \
+    || fail "Guacamole access chain broken: all-users READ permission missing (rerun scripts/setup/init-guacamole-db.sh)"
+fi
+
+# --- WAL archiving is working right now (not just past backups) ---
+
+ARCHIVING=$(kubectl get cluster postgres-cluster -n db \
+  -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}' 2>/dev/null || true)
+[ "$ARCHIVING" = "True" ] \
+  && ok "WAL archiving to MinIO is active (ContinuousArchiving=True)" \
+  || fail "WAL archiving is not working (ContinuousArchiving=$ARCHIVING) — check MinIO and the minio-tls secret"
+
+RECOVERY_POINT=$(kubectl get cluster postgres-cluster -n db \
+  -o jsonpath='{.status.firstRecoverabilityPoint}' 2>/dev/null || true)
+[ -n "$RECOVERY_POINT" ] \
+  && ok "Recovery point available since: $RECOVERY_POINT" \
+  || fail "No recoverability point — the cluster has no usable backup yet"
+
+# --- Live backup config still uses HTTPS with CA verification ---
+
+LIVE_ENDPOINT=$(kubectl get cluster postgres-cluster -n db \
+  -o jsonpath='{.spec.backup.barmanObjectStore.endpointURL}' 2>/dev/null || true)
+LIVE_CA=$(kubectl get cluster postgres-cluster -n db \
+  -o jsonpath='{.spec.backup.barmanObjectStore.endpointCA.name}' 2>/dev/null || true)
+case "$LIVE_ENDPOINT" in
+  https://*) [ -n "$LIVE_CA" ] \
+    && ok "Live backup endpoint: HTTPS with CA verification ($LIVE_CA)" \
+    || fail "Live backup endpoint is HTTPS but endpointCA is missing" ;;
+  *) fail "Live backup endpoint is not HTTPS: $LIVE_ENDPOINT" ;;
+esac
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

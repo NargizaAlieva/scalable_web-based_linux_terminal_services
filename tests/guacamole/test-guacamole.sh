@@ -65,9 +65,11 @@ if [ -n "$GUAC_POD" ]; then
     && ok "Guacamole pod $GUAC_POD is ready" \
     || fail "Guacamole pod $GUAC_POD not ready"
 
-  STATUS=$(kubectl exec -n backend "$GUAC_POD" -- \
+  RAW=$(kubectl exec -n backend "$GUAC_POD" -- \
     curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/guacamole/ \
-    2>/dev/null || echo 000)
+    2>/dev/null || true)
+  STATUS=$(printf '%s' "$RAW" | tr -dc '0-9' | cut -c1-3)
+  [ -n "$STATUS" ] || STATUS=000
   [ "$STATUS" = "200" ] || [ "$STATUS" = "302" ] \
     && ok "Guacamole HTTP endpoint → $STATUS" \
     || fail "Guacamole HTTP endpoint → $STATUS (expected 200 or 302)"
@@ -79,7 +81,7 @@ fi
 
 if [ -n "$GUAC_POD" ]; then
   kubectl exec -n backend "$GUAC_POD" -- \
-    sh -c "nc -z guacd 4822 2>/dev/null && echo open" \
+    bash -c "exec 3<>/dev/tcp/guacd/4822 && echo open" 2>/dev/null \
     | grep -q "open" \
     && ok "Guacamole → guacd:4822 reachable" \
     || fail "Guacamole → guacd:4822 not reachable"
@@ -106,21 +108,26 @@ PGPOD=$(kubectl get pod -n db -l cnpg.io/instanceRole=primary \
   -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
 
 if [ -n "$PGPOD" ]; then
+  GUAC_DB_PASS=$(kubectl get secret -n db postgres-app-secret \
+    -o jsonpath='{.data.password}' | base64 -d)
+
   GROUP_COUNT=$(kubectl exec -n db "$PGPOD" -- \
-    psql -U postgres_user -d guacamole_db -tAc \
+    env PGPASSWORD="$GUAC_DB_PASS" \
+    psql -h 127.0.0.1 -U postgres_user -d guacamole_db -tAc \
     "SELECT COUNT(*) FROM guacamole_entity WHERE name='all-users' AND type='USER_GROUP';" \
     2>/dev/null | tr -d ' \n' || echo 0)
-  [ "$GROUP_COUNT" -ge 1 ] \
+  [ "${GROUP_COUNT:-0}" -ge 1 ] \
     && ok "all-users group exists in guacamole_db" \
     || fail "all-users group missing from guacamole_db"
 
   PERM_COUNT=$(kubectl exec -n db "$PGPOD" -- \
-    psql -U postgres_user -d guacamole_db -tAc \
+    env PGPASSWORD="$GUAC_DB_PASS" \
+    psql -h 127.0.0.1 -U postgres_user -d guacamole_db -tAc \
     "SELECT COUNT(*) FROM guacamole_connection_permission gcp
      JOIN guacamole_entity ge ON gcp.entity_id = ge.entity_id
      WHERE ge.name = 'all-users' AND gcp.permission = 'READ';" \
     2>/dev/null | tr -d ' \n' || echo 0)
-  [ "$PERM_COUNT" -ge 1 ] \
+  [ "${PERM_COUNT:-0}" -ge 1 ] \
     && ok "all-users group has READ permission on connection" \
     || fail "all-users group has no connection permissions"
 
