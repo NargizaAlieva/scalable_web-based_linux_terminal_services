@@ -18,7 +18,7 @@ cover:
 Automated database checks are located in:
 
 ```text
-scripts/db-test.sh
+tests/db/test-db.sh
 .gitea/workflows/db-tests.yaml
 ```
 

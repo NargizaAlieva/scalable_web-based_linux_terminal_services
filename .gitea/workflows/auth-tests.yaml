@@ -14,8 +14,8 @@ jobs:
       - name: Validate test script syntax
         run: |
           set -eu
-          bash -n scripts/auth-test.sh
-          echo "auth-test.sh syntax OK"
+          bash -n tests/auth/test-auth.sh
+          echo "test-auth.sh syntax OK"
 
       - name: Validate Keycloak Kubernetes manifests
         run: |
@@ -181,4 +181,4 @@ jobs:
         if: ${{ vars.RUN_LIVE_TESTS == 'true' }}
         run: |
           set -eu
-          bash scripts/auth-test.sh
+          bash tests/auth/test-auth.sh

@@ -16,7 +16,7 @@ The tests cover:
 The current automated checks are located in:
 
 ```text
-scripts/auth-test.sh
+tests/auth/test-auth.sh
 .gitea/workflows/auth-tests.yaml
 ```
 

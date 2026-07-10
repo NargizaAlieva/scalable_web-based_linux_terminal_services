@@ -14,8 +14,8 @@ jobs:
       - name: Validate test script syntax
         run: |
           set -eu
-          bash -n scripts/db-test.sh
-          echo "db-test.sh syntax OK"
+          bash -n tests/db/test-db.sh
+          echo "test-db.sh syntax OK"
 
       - name: Validate database Kubernetes manifests
         run: |
@@ -220,4 +220,4 @@ jobs:
         if: ${{ vars.RUN_LIVE_TESTS == 'true' }}
         run: |
           set -eu
-          bash scripts/db-test.sh
+          bash tests/db/test-db.sh
