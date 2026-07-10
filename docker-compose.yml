@@ -60,7 +60,9 @@ services:
     ports:
       - "3389:3389"
     networks:
-      - group7-dev
+      group7-dev:
+        aliases:
+          - desktop-service
 
   guacamole:
     image: guacamole/guacamole:1.6.0
