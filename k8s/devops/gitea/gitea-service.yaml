@@ -15,6 +15,12 @@ spec:
     - name: http
       port: 3000
       targetPort: 3000
+    # Port 80 lets the external ROOT_URL (http://gitea.local/) work inside
+    # the cluster too: CoreDNS rewrites gitea.local to this service, and the
+    # container registry auth endpoint derives its URL from ROOT_URL.
+    - name: http-root-url
+      port: 80
+      targetPort: 3000
     - name: ssh
       port: 22
       targetPort: 22

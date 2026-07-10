@@ -50,7 +50,9 @@ spec:
           image: docker:27-dind
           # The in-cluster Gitea registry is plain HTTP; without this flag
           # docker push fails with "server gave HTTP response to HTTPS client".
+          # gitea.local resolves in-cluster through a CoreDNS rewrite.
           args:
+            - --insecure-registry=gitea.local
             - --insecure-registry=gitea-service.gitea.svc.cluster.local:3000
           securityContext:
             privileged: true
