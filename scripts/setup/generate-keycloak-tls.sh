@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Generates a self-signed TLS certificate for keycloak.local and stores it in
+# the keycloak-tls-secret Secret used by k8s/auth/keycloak/keycloak-ingress.yaml.
+#
 # This is a local/kind development certificate, not suitable for production.
-# It exists so the Keycloak ingress can serve HTTPS instead of plaintext HTTP.
+# It exists so the Keycloak ingress can serve HTTPS instead of plaintext HTTP,
 
 NAMESPACE="${KEYCLOAK_NAMESPACE:-auth}"
 SECRET_NAME="${KEYCLOAK_TLS_SECRET:-keycloak-tls-secret}"

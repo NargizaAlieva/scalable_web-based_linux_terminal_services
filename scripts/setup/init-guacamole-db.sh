@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Initializes the Guacamole database on the current CNPG primary: loads the
+# upstream schema (sql/guacamole-initdb.sql) only when the database is empty,
+# then reapplies the idempotent project setup (sql/guacamole-setup.sql).
+#
+# Safe to re-run; existing data is never dropped. Run after the PostgreSQL
+# cluster is Ready and configure-secrets.sh has been executed.
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 NAMESPACE="${DB_NAMESPACE:-db}"
 CLUSTER="${POSTGRES_CLUSTER:-postgres-cluster}"

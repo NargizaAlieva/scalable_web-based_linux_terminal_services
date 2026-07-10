@@ -1,6 +1,4 @@
 -- Create the shared RDP connection pointing to our desktop pods.
--- Use WHERE NOT EXISTS because parent_id is NULL and PostgreSQL does not
--- consider NULL equal in unique constraints, so ON CONFLICT would not trigger.
 INSERT INTO guacamole_connection (connection_name, protocol)
 SELECT 'XFCE Desktop', 'rdp'
 WHERE NOT EXISTS (
@@ -10,13 +8,10 @@ WHERE NOT EXISTS (
       AND parent_id IS NULL
 );
 
--- max_connections_per_user is a real column on guacamole_connection, not a parameter.
--- One active session per user (standard terminal-service semantics): a second
--- RDP login as the same Linux user would steal the existing xrdp session, and
--- parallel sessions landing on different desktop pods would write to the same
--- NFS home directory concurrently. A second login attempt shows Guacamole's
--- "maximum number of simultaneous connections" error until the first
--- connection is closed.
+-- max_connections_per_user is a column, not a connection parameter.
+-- One active session per user: a second login as the same Linux user would
+-- steal the xrdp session, and parallel sessions on different desktop pods
+-- would write to the same NFS home directory concurrently.
 UPDATE guacamole_connection
 SET max_connections_per_user = 1
 WHERE connection_name = 'XFCE Desktop'
