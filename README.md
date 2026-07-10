@@ -30,7 +30,7 @@ The project work was split by architecture layer.
 | Mounir Smai | [Mounir Smai](https://gitlab.hof-university.de/Nirocode) | Cluster foundation, namespaces, shared templates, DNS validation, test scripts, Docker Compose, Gitea and CI/CD foundation. |
 | Fabiola Cabrelle Simo Fodjo | [Fabiola Cabrelle Simo Fodjo](https://gitlab.hof-university.de/fsimofodjo) | Ingress, load balancing, external access, Guacamole browser route and ingress testing. |
 | Altynai Munduzbaeva | [Altynai Munduzbaeva](https://gitlab.hof-university.de/amunduzbaeva)<br>[Earlier GitHub account](https://github.com/Altynaim6) | Guacamole and guacd layer, browser access flow, OIDC integration and desktop backend connection. |
-| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.hof-university.de/Zhanetta)<br>[GitHub account used for commits](https://github.com/Zhanetta11) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
+| Zhanetta Tynymbekova | [Zhanetta Tynymbekova](https://gitlab.hof-university.de/Zhanetta) | Debian desktop backend, XFCE, xrdp, Kubernetes desktop deployment, scaling and recovery validation. |
 | Nargiza Alieva | [Nargiza Alieva](https://gitlab.hof-university.de/nalieva) | Keycloak, PostgreSQL, persistence, database validation and Keycloak-Guacamole integration. |
 
 ### Commit Attribution Note
@@ -425,8 +425,44 @@ bash scripts/setup/generate-guacamole-tls.sh
 bash scripts/setup/generate-keycloak-tls.sh
 ```
 
-Generated values are never printed by the script. Retrieve the Keycloak admin
-password from the live Secret when you need to log in to the Keycloak admin
+### Windows Git Bash compatibility
+
+When running the Guacamole TLS generation script from Git Bash on Windows, MSYS may incorrectly convert the OpenSSL subject argument:
+
+```text
+/CN=hello.local/O=group7
+```
+
+As a result, the script may stop during certificate generation, and the Kubernetes TLS Secret will not be created.
+
+Run the script with path conversion disabled only for the certificate subject:
+
+```bash
+MSYS2_ARG_CONV_EXCL='/CN=' bash scripts/setup/generate-guacamole-tls.sh
+```
+
+Verify that the Secret was created successfully:
+
+```bash
+kubectl get secret guacamole-tls-secret -n backend
+```
+
+Expected output:
+
+```text
+NAME                     TYPE                DATA   AGE
+guacamole-tls-secret     kubernetes.io/tls   2      ...
+```
+
+On Linux and macOS, the script can be executed normally:
+
+```bash
+bash scripts/setup/generate-guacamole-tls.sh
+```
+
+
+Generated values are never printed by the script. **Retrieve the Keycloak admin
+password** from the live Secret when you need to log in to the Keycloak admin
 console:
 
 ```bash
@@ -578,15 +614,24 @@ certificates were generated in step 6, Guacamole is also available at
 `https://hello.local/guacamole/` and Keycloak at `https://keycloak.local/auth/`
 (the browser shows a certificate warning for the self-signed certificates).
 
-## Person 1 Grading Evidence
+#### To access the Keycloak administration console directly, open:
 
-The main Person 1 evidence is in these areas:
+```text
+http://keycloak.local/auth/
+```
 
-- Docker Compose development environment: `docker-compose.yml` and [docs/mounir/docker-compose-development.md](docs/mounir/docker-compose-development.md)
-- Gitea platform manifests: `k8s/devops/gitea/`
-- CI/CD workflow foundation: `.gitea/workflows/validate.yaml`, `.gitea/workflows/build-deploy.yaml` and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md)
-- Validation scripts: `scripts/smoke-test.sh`, `scripts/dns-test.sh` and `scripts/cluster-test.sh`
-- AI usage documentation: [docs/mounir/ai-usage.md](docs/mounir/ai-usage.md)
+If the self-signed Keycloak TLS certificate was generated, the HTTPS endpoint is also available:
+
+```text
+https://keycloak.local/auth/
+```
+
+Retrieve the Keycloak administrator password from the Kubernetes Secret:
+
+```bash
+kubectl get secret keycloak-secret -n auth \
+  -o jsonpath='{.data.KEYCLOAK_ADMIN_PASSWORD}' | base64 -d
+```
 
 ## Docker Compose Development
 
@@ -594,19 +639,28 @@ The local development environment is defined in `docker-compose.yml`. It starts 
 
 ```bash
 cp .env.example .env
-docker compose up -d
+# --build keeps the locally built images (desktop, keycloak) in sync with the
+# repository; a plain "up -d" would silently reuse stale images.
+docker compose up -d --build
 docker compose ps
 ```
 
 Local access:
 
-- Guacamole: `http://localhost:8080/guacamole/`
-- Keycloak: `http://localhost:8081/`
+- Guacamole: `http://localhost:8080/guacamole/` — log in with the seeded
+  realm user `testuser` / `test123`
+- Keycloak admin console: `http://localhost:8081/` — user `admin`, password
+  from `KEYCLOAK_ADMIN_PASSWORD` in your `.env` (default:
+  `change-me-keycloak`). The effective value of a running container can be
+  read with `docker exec group7-keycloak printenv KEYCLOAK_ADMIN_PASSWORD`.
+  Note that these development credentials are independent from the Kubernetes
+  cluster, whose Keycloak password is generated by `configure-secrets.sh`.
 - RDP test port: `localhost:3389`
 
-Keycloak imports the realm only into an empty database. If an older development
-volume contains the previous realm configuration, recreate the development
-data before testing the corrected OIDC flow:
+Keycloak imports the realm and creates the admin account only into an empty
+database. If an older development volume contains a previous realm
+configuration or an administrator created with an older password, later
+`.env` changes have no effect until the development data is recreated:
 
 ```bash
 docker compose down -v
@@ -731,10 +785,27 @@ All Kubernetes resources should follow these basic standards:
 
 ## Known Limitations
 
-- The kind setup simulates a multi-node Kubernetes environment. It is HA-aware for pod scheduling and failover testing, but it does not provide a fully redundant Kubernetes control plane.
+## Known Limitations
 
-- Some secrets are required for full-stack authentication and Guacamole integration. For production-quality operation, manually created secrets must be generated by reproducible commands or managed through a secure secret workflow.
-- The full platform depends on the ingress, Guacamole, desktop backend, authentication and database layers. A grading run should validate the layers together after following the dependency order in this README.
+- The kind setup simulates a multi-node Kubernetes environment, but it does
+  not provide a fully redundant Kubernetes control plane.
+
+- The cluster uses kindnet as CNI. kindnet does not enforce Kubernetes
+  `NetworkPolicy` resources, so the manifests document the intended
+  isolation model and should be used with Calico or Cilium for enforcement.
+
+- Guacamole and guacd use the official upstream Apache Guacamole images for
+  stability. Migrating them to custom Debian 13 images is planned future work.
+
+- MinIO runs as a single replica. PostgreSQL remains highly available through
+  CloudNativePG, but WAL archiving and backup creation pause while MinIO is
+  unavailable.
+
+- Active Guacamole tunnel sessions are tied to the serving Guacamole replica.
+  If it fails, users may need to reconnect.
+
+- Full operation requires the documented secrets for authentication,
+  Guacamole integration, Gitea Actions and registry access.
 
 ## Authors
 
