@@ -166,7 +166,9 @@ jobs:
             apt-get update
             apt-get install -y --no-install-recommends ca-certificates curl
           fi
-          curl -fsSLo kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          # Retries guard against transient stream resets on the dind network.
+          KUBECTL_VERSION="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 https://dl.k8s.io/release/stable.txt)"
+          curl -fsSLo kubectl --retry 5 --retry-all-errors --retry-delay 2 "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
           chmod +x kubectl
           mv kubectl /usr/local/bin/kubectl
 
