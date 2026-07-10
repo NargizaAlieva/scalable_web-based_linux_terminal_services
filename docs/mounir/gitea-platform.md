@@ -95,12 +95,12 @@ For local kind testing without TLS, additional Docker daemon configuration may b
 
 The automated workflow is `.gitea/workflows/build-deploy.yaml`. It expects these repository secrets:
 
-- `GITEA_REGISTRY`
-- `GITEA_USERNAME`
-- `GITEA_TOKEN`
+- `REGISTRY`
+- `REGISTRY_USER`
+- `REGISTRY_TOKEN`
 - `KUBECONFIG_B64`
 
-The workflow runs on push, pull request and manual dispatch. Pull requests and branch pushes build the project images for validation. Pushes to `main` also log in to `GITEA_REGISTRY`, push the images under the configured Gitea user or organization, decode `KUBECONFIG_B64` and apply the production Kustomization:
+The workflow runs on push, pull request and manual dispatch. Pull requests and branch pushes build the project images for validation. Pushes to `main` also log in to `REGISTRY`, push the images under the configured Gitea user or organization, decode `KUBECONFIG_B64` and apply the production Kustomization:
 
 ```bash
 kubectl apply --server-side -k ./k8s

@@ -61,52 +61,63 @@ The commands below are written for a fresh Debian 13 amd64 installation. They ma
 Important repository folders:
 
 ```text
+.gitea/
+  workflows/            CI/CD: validate, build-deploy and per-layer test workflows
+
 infra/
   kind-cluster.yaml
 
 k8s/
+  kustomization.yaml    production Kustomization (deployed resources only)
   namespaces.yaml
   base/
     templates/
     examples/
   ingress/
-  backend/
-  auth/
-  db/
+  backend/              desktop, guacamole and guacd manifests
+  auth/                 keycloak and user-sync manifests
+  db/                   CloudNativePG cluster, MinIO, network policies
   devops/
+    gitea/              Gitea, Actions runner and registry platform
 
-backend/
-  debian/
-  desktop/
-  user-sync/
+backend/                Dockerfiles (all custom images build FROM debian:13)
+  debian/               standalone desktop demo image (not in the Kustomization)
+  desktop/              XFCE + xrdp desktop image
+  keycloak/             Keycloak built from the upstream release tarball
+  postgres/             PostgreSQL image for CloudNativePG
+  user-sync/            Keycloak-to-desktop Linux account synchronization
+
+docker/
+  dev/                  Docker Compose init scripts (postgres bootstrap)
+docker-compose.yml      development environment
+.env.example            development environment variables template
 
 docs/
-  mounir/
-  faby/
-  altynai/
-  nargiza/
-  zhanetta/
+  full-project-setup.md complete step-by-step setup and test guide
+  mounir/  faby/  altynai/  nargiza/  zhanetta/
 
 scripts/
   smoke-test.sh
   dns-test.sh
   cluster-test.sh
-  auth-test.sh
-  db-test.sh
   setup/
     configure-secrets.sh
     init-guacamole-db.sh
+    generate-minio-tls.sh
     generate-guacamole-tls.sh
     generate-keycloak-tls.sh
-
-docker/
-  dev/
+    sync-postgres-ca.sh
 
 sql/
-  guacamole-initdb.sql
-  guacamole-setup.sql
+  guacamole-initdb.sql  upstream Guacamole schema
+  guacamole-setup.sql   project connection, group and permissions
+  archive/
 
 tests/
+  auth/
+    test-auth.sh        Keycloak/user-sync HA and RBAC suite
+  db/
+    test-db.sh          PostgreSQL failover and backup suite
   desktop/
     test-desktop.sh
   guacamole/
@@ -115,14 +126,16 @@ tests/
 
 Short explanation:
 
+- `.gitea/workflows/` contains the CI/CD pipelines executed by Gitea Actions.
 - `infra/` contains the kind cluster configuration.
-- `k8s/` contains Kubernetes manifests, grouped by system layer.
-- `backend/` contains desktop images and helper services such as user sync.
-- `docker/` contains local development files used by Docker Compose.
+- `k8s/` contains Kubernetes manifests, grouped by system layer; only
+  `k8s/kustomization.yaml` resources are deployed to production.
+- `backend/` contains the project Dockerfiles, all based on Debian 13.
+- `docker/` and `docker-compose.yml` form the local development environment.
 - `sql/` contains Guacamole database initialization and setup SQL.
-- `scripts/` contains cluster setup and validation scripts.
+- `scripts/` contains cluster setup, validation and HA test scripts.
 - `tests/` contains component-level test scripts.
-- `docs/` contains team documentation and setup notes.
+- `docs/` contains the complete setup guide and per-member documentation.
 
 ## Documentation
 
@@ -201,6 +214,10 @@ Internal communication is based on Kubernetes Services and DNS names. The shared
 ## Quick Start on Debian 13
 
 For complete tool installation and reproducibility details, see [docs/mounir/reproducible-debian13-deployment.md](docs/mounir/reproducible-debian13-deployment.md).
+The most detailed step-by-step walkthrough — including Windows/PowerShell
+variants, verification commands for every stage and a troubleshooting section
+— is [docs/full-project-setup.md](docs/full-project-setup.md); this Quick
+Start follows the same order in condensed form.
 
 Installation and deployment overview:
 
@@ -216,13 +233,17 @@ Installation and deployment overview:
 
 ```bash
 docker version
+docker compose version
 kubectl version --client
 kind version
+openssl version
 ```
 
 Expected result:
 
 - Docker client and server are available.
+- Docker Compose and openssl print their versions (Compose runs the
+  development environment; openssl is used by the secret and TLS scripts).
 - kubectl prints a client version.
 - kind prints its installed version.
 
@@ -312,22 +333,20 @@ kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 
 ### 5. Build and Load Local Desktop Images
 
-The Kubernetes manifests use local images in kind. Build and load the Debian desktop image before deploying backend resources:
+The Kubernetes manifests use local images in kind. Build and load the images
+used by the production Kustomization:
 
 ```bash
-docker build -t debian-xfce-xrdp:latest backend/debian
-kind load docker-image debian-xfce-xrdp:latest --name group7-cluster
+docker build -t desktop:1.0 backend/desktop
+kind load docker-image desktop:1.0 --name group7-cluster
 
 docker build -t user-sync:1.0 backend/user-sync/
 kind load docker-image user-sync:1.0 --name group7-cluster
 ```
 
-Build and load the desktop backend image as well:
-
-```bash
-docker build -t desktop:1.0 backend/desktop
-kind load docker-image desktop:1.0 --name group7-cluster
-```
+Optional: `backend/debian` contains the standalone demo variant of the desktop
+image (`debian-xfce-xrdp:latest`). Its deployment is not part of the
+production Kustomization, so this build can be skipped for a grading run.
 
 Expected result:
 
@@ -458,14 +477,20 @@ After changing `group7-realm.json` in an existing environment, explicitly
 re-import or migrate the realm through the Keycloak Admin API; restarting the
 pods alone does not update an existing realm.
 
-Restart deployments after all resources are applied:
+Wait for all application workloads to become ready:
 
 ```bash
-kubectl rollout restart deployment desktop-deployment -n backend
-kubectl rollout restart deployment guacamole-deployment -n backend
-kubectl rollout restart deployment keycloak-deployment -n auth
-kubectl rollout restart deployment user-sync -n auth
+kubectl rollout status deployment/keycloak-deployment -n auth --timeout=300s
+kubectl rollout status deployment/guacd-deployment -n backend --timeout=300s
+kubectl rollout status deployment/guacamole-deployment -n backend --timeout=300s
+kubectl rollout status deployment/desktop-deployment -n backend --timeout=300s
+kubectl rollout status deployment/gitea-deployment -n gitea --timeout=300s
+
+kubectl get pods -A
 ```
+
+All project pods should be `Running` and Ready; completed Jobs show
+`Completed`.
 
 ### 7. Run Project Validation
 
@@ -504,6 +529,15 @@ bash tests/desktop/test-desktop.sh
 bash tests/guacamole/test-guacamole.sh
 ```
 
+Finally run the HA/failover suites. They intentionally delete Keycloak and
+PostgreSQL pods and wait for Kubernetes and CloudNativePG to recover them, so
+use them only on this disposable local cluster:
+
+```bash
+bash tests/auth/test-auth.sh
+bash tests/db/test-db.sh
+```
+
 ### 8. Access the Application
 
 Add the ingress hostnames to `/etc/hosts` (on Windows:
@@ -512,6 +546,7 @@ Add the ingress hostnames to `/etc/hosts` (on Windows:
 ```text
 127.0.0.1 hello.local
 127.0.0.1 keycloak.local
+127.0.0.1 gitea.local
 ```
 
 Then open the Guacamole web interface in a browser:
@@ -520,9 +555,16 @@ Then open the Guacamole web interface in a browser:
 http://hello.local/guacamole/
 ```
 
-The browser is redirected to Keycloak for OIDC login. After successful
-authentication, the assigned "XFCE Desktop" connection is displayed and a
-desktop session can be started directly in the browser. If the self-signed TLS
+The browser is redirected to Keycloak for OIDC login. Log in with the seeded
+development user `testuser` / `test123` (any user created later in Keycloak
+gains access automatically through the `/all-users` default group). Note that
+the `user-sync` service creates the matching Linux account in the desktop
+pods on a ~30-second loop: if a desktop session for a freshly created user
+fails right after the first login, wait half a minute and reconnect. After
+successful authentication, the "XFCE Desktop" connection is displayed and a
+desktop session can be started directly in the browser. Each user can hold
+one active desktop session at a time; a second login attempt as the same
+user is rejected until the first session is closed. If the self-signed TLS
 certificates were generated in step 6, Guacamole is also available at
 `https://hello.local/guacamole/` and Keycloak at `https://keycloak.local/auth/`
 (the browser shows a certificate warning for the self-signed certificates).
@@ -590,14 +632,65 @@ Verify:
 kubectl get pods,svc,ingress,pvc -n gitea
 ```
 
-The Actions runner requires a registration token from the Gitea UI before it can be deployed:
+Initialize Gitea once through the web installer. Add `127.0.0.1 gitea.local`
+to `/etc/hosts`, open `http://gitea.local/`, keep SQLite3 and the prefilled
+paths, and create the administrator account. Then create the repository (New
+Repository, name `20261_group_07`, without auto-init) and push the project:
 
 ```bash
+git remote add gitea http://gitea.local/<admin-user>/20261_group_07.git
+git push gitea main
+```
+
+Make `gitea.local` resolvable inside the cluster. The container registry
+derives its authentication endpoint from Gitea's ROOT_URL
+(`http://gitea.local/`), so docker logins from CI fail on a fresh cluster
+without this CoreDNS rewrite:
+
+```bash
+kubectl get cm coredns -n kube-system -o jsonpath='{.data.Corefile}' > /tmp/Corefile
+grep -q 'rewrite name gitea.local' /tmp/Corefile || \
+  sed -i 's/^    ready$/    ready\n    rewrite name gitea.local gitea-service.gitea.svc.cluster.local/' /tmp/Corefile
+kubectl create cm coredns -n kube-system --from-file=Corefile=/tmp/Corefile --dry-run=client -o yaml | kubectl apply -f -
+kubectl rollout restart deployment coredns -n kube-system
+```
+
+Deploy the Actions runner. The registration token comes from the Gitea UI
+(Site Administration -> Actions -> Runners) or from the CLI:
+
+```bash
+RUNNER_TOKEN=$(kubectl exec -n gitea deploy/gitea-deployment -- \
+  su git -c "gitea --config /data/gitea/conf/app.ini actions generate-runner-token" | tail -1)
+
 kubectl create secret generic gitea-runner-secret \
-  --from-literal=GITEA_RUNNER_REGISTRATION_TOKEN=<runner-token> \
+  --from-literal=GITEA_RUNNER_REGISTRATION_TOKEN="$RUNNER_TOKEN" \
   -n gitea
 kubectl apply -f k8s/devops/gitea/runner-pvc.yaml
 kubectl apply -f k8s/devops/gitea/runner-deployment.yaml
+kubectl logs -n gitea deployment/gitea-runner-deployment -c runner --tail=5
+```
+
+The log must contain `declare successfully`.
+
+Create the four repository secrets for the build/deploy workflow (repository
+Settings -> Actions -> Secrets). Gitea rejects secret names with the `GITEA_`
+prefix, hence the neutral names:
+
+| Secret | Value |
+| --- | --- |
+| `REGISTRY` | `gitea.local` |
+| `REGISTRY_USER` | the Gitea admin username |
+| `REGISTRY_TOKEN` | a personal access token with the `write:package` scope (Settings -> Applications) |
+| `KUBECONFIG_B64` | see below |
+
+`KUBECONFIG_B64` must point at the API server address that is stable and
+reachable from inside the runner (docker-in-docker networks shadow the
+`172.18.0.0/16` kind subnet, so node IPs do not work):
+
+```bash
+kind get kubeconfig --internal --name group7-cluster \
+  | sed 's|https://group7-cluster-control-plane:6443|https://kubernetes.default.svc:443|' \
+  | base64 -w0
 ```
 
 CI/CD workflow files are stored in `.gitea/workflows/`.
@@ -607,14 +700,12 @@ Important workflows:
 - `.gitea/workflows/validate.yaml` validates shell scripts and foundation manifests on push and pull request.
 - `.gitea/workflows/build-deploy.yaml` runs on push, pull request and manual dispatch. It builds `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13` for validation. On pushes to `main`, after a successful build, it logs in to the Gitea OCI registry, pushes the images and runs `kubectl apply --server-side -k ./k8s`.
 
-Required repository secrets for the build/deploy workflow:
-
-- `GITEA_REGISTRY`
-- `GITEA_USERNAME`
-- `GITEA_TOKEN`
-- `KUBECONFIG_B64`
-
-Images are pushed with the commit SHA tag and `latest`; Keycloak and PostgreSQL also keep their version tags. The current Kubernetes manifests still use local image names for the kind deployment so the documented local setup keeps working. For a fully registry-based rollout, review the manifest image references after confirming registry access from the kind nodes.
+Verify the full chain after the next push to `main`: the Actions tab shows the
+`Build Push Deploy` run with the `validate`, `build-and-push` and `deploy`
+jobs green, and the four images appear under the owner's Packages page with
+the commit SHA and `latest` tags (Keycloak and PostgreSQL also keep their
+version tags). The Kubernetes manifests still reference local image names for
+the kind deployment, so the documented local setup keeps working.
 
 See [docs/mounir/gitea-platform.md](docs/mounir/gitea-platform.md) and [docs/mounir/cicd-foundation.md](docs/mounir/cicd-foundation.md).
 

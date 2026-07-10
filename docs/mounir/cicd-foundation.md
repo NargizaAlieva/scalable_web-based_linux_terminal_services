@@ -70,23 +70,23 @@ The workflow does the following:
 Images are tagged like this:
 
 ```text
-<GITEA_REGISTRY>/<GITEA_USERNAME>/desktop:<commit-sha>
-<GITEA_REGISTRY>/<GITEA_USERNAME>/desktop:latest
-<GITEA_REGISTRY>/<GITEA_USERNAME>/user-sync:<commit-sha>
-<GITEA_REGISTRY>/<GITEA_USERNAME>/user-sync:latest
-<GITEA_REGISTRY>/<GITEA_USERNAME>/keycloak-debian13:<commit-sha>
-<GITEA_REGISTRY>/<GITEA_USERNAME>/keycloak-debian13:latest
-<GITEA_REGISTRY>/<GITEA_USERNAME>/keycloak-debian13:26.6.3
-<GITEA_REGISTRY>/<GITEA_USERNAME>/postgres-debian13:<commit-sha>
-<GITEA_REGISTRY>/<GITEA_USERNAME>/postgres-debian13:latest
-<GITEA_REGISTRY>/<GITEA_USERNAME>/postgres-debian13:17.2
+<REGISTRY>/<REGISTRY_USER>/desktop:<commit-sha>
+<REGISTRY>/<REGISTRY_USER>/desktop:latest
+<REGISTRY>/<REGISTRY_USER>/user-sync:<commit-sha>
+<REGISTRY>/<REGISTRY_USER>/user-sync:latest
+<REGISTRY>/<REGISTRY_USER>/keycloak-debian13:<commit-sha>
+<REGISTRY>/<REGISTRY_USER>/keycloak-debian13:latest
+<REGISTRY>/<REGISTRY_USER>/keycloak-debian13:26.6.3
+<REGISTRY>/<REGISTRY_USER>/postgres-debian13:<commit-sha>
+<REGISTRY>/<REGISTRY_USER>/postgres-debian13:latest
+<REGISTRY>/<REGISTRY_USER>/postgres-debian13:17.2
 ```
 
 Required Gitea secrets:
 
-- `GITEA_REGISTRY`: registry host, for example `gitea.local`
-- `GITEA_USERNAME`: Gitea user or organization used as the image owner
-- `GITEA_TOKEN`: personal access token with package push permission
+- `REGISTRY`: registry host, for example `gitea.local`
+- `REGISTRY_USER`: Gitea user or organization used as the image owner
+- `REGISTRY_TOKEN`: personal access token with package push permission
 - `KUBECONFIG_B64`: base64 encoded kubeconfig for the target cluster
 
 If one of the four Dockerfiles is missing, the workflow fails in the validation job. That should be treated as a manual review item instead of silently skipping an image.
@@ -123,7 +123,7 @@ For a fully registry-based rollout, those image references should be changed to 
 - Create the runner registration token in the Gitea UI.
 - Create `gitea-runner-secret` in the `gitea` namespace.
 - Push the repository to Gitea so workflows are visible.
-- Configure the `GITEA_REGISTRY`, `GITEA_USERNAME`, `GITEA_TOKEN` and `KUBECONFIG_B64` repository secrets.
+- Configure the `REGISTRY`, `REGISTRY_USER`, `REGISTRY_TOKEN` and `KUBECONFIG_B64` repository secrets.
 - Review whether the Kubernetes manifests should switch from local image names to registry image names.
 
 ## Testing In Gitea

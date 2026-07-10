@@ -484,7 +484,11 @@ curl -k -I https://keycloak.local/auth/
 
 ## 14. Verify authentication and the desktop
 
-Check that user synchronization completed:
+Check that user synchronization completed. The `user-sync` service reads the
+Keycloak users on a ~30-second loop and creates the matching Linux accounts
+in every desktop pod, so a freshly created user can log in to Guacamole
+immediately but gets a working desktop session only after the next sync pass
+(up to half a minute):
 
 ```bash
 kubectl logs -n auth deployment/user-sync --tail=100
@@ -525,8 +529,8 @@ into the browser.
 bash scripts/smoke-test.sh
 bash scripts/dns-test.sh
 
-SKIP_DESTRUCTIVE_TESTS=true bash scripts/auth-test.sh
-SKIP_DESTRUCTIVE_TESTS=true bash scripts/db-test.sh
+SKIP_DESTRUCTIVE_TESTS=true bash tests/auth/test-auth.sh
+SKIP_DESTRUCTIVE_TESTS=true bash tests/db/test-db.sh
 ```
 
 Then run the component integration tests:
@@ -544,8 +548,8 @@ self-healing checks.
 Run these only after the normal login and desktop test succeeds:
 
 ```bash
-bash scripts/auth-test.sh
-bash scripts/db-test.sh
+bash tests/auth/test-auth.sh
+bash tests/db/test-db.sh
 bash scripts/cluster-test.sh
 ```
 
@@ -578,22 +582,50 @@ docs/nargiza/db/recovery.md
 The recovery test creates a separate `postgres-recovery` cluster and does not
 overwrite the running database.
 
-## 18. Optional Gitea Actions runner
+## 18. Gitea: repository hosting, Actions and OCI registry
 
-The base deployment starts Gitea, but the runner needs a registration token
-created through the Gitea UI.
+This step is required by the assignment (Gitea must host the repository,
+automate build and rollout through Actions, and serve the OCI images). The
+base deployment starts Gitea; everything below happens once per cluster.
 
-1. Open `http://gitea.local/`.
-2. Create the initial administrator.
-3. Create or mirror the project repository.
-4. Generate an Actions runner registration token.
+### 18.1 Initialize Gitea and push the repository
 
-Then:
+1. Open `http://gitea.local/` (requires the hosts entry from section 13).
+2. Keep SQLite3 and the prefilled paths, create the administrator account.
+3. Create the repository `20261_group_07` (New Repository, no auto-init).
+4. Push the project:
 
 ```bash
+git remote add gitea http://gitea.local/<admin-user>/20261_group_07.git
+git push gitea main
+```
+
+### 18.2 Make gitea.local resolvable inside the cluster
+
+The container registry derives its authentication endpoint from Gitea's
+ROOT_URL (`http://gitea.local/`); without this rewrite, docker login inside
+the CI jobs cannot resolve it and the push job fails:
+
+```bash
+kubectl get cm coredns -n kube-system -o jsonpath='{.data.Corefile}' > /tmp/Corefile
+grep -q 'rewrite name gitea.local' /tmp/Corefile || \
+  sed -i 's/^    ready$/    ready\n    rewrite name gitea.local gitea-service.gitea.svc.cluster.local/' /tmp/Corefile
+kubectl create cm coredns -n kube-system --from-file=Corefile=/tmp/Corefile --dry-run=client -o yaml | kubectl apply -f -
+kubectl rollout restart deployment coredns -n kube-system
+```
+
+### 18.3 Deploy the Actions runner
+
+Generate a registration token in the UI (Site Administration -> Actions ->
+Runners) or through the CLI, then deploy:
+
+```bash
+RUNNER_TOKEN=$(kubectl exec -n gitea deploy/gitea-deployment -- \
+  su git -c "gitea --config /data/gitea/conf/app.ini actions generate-runner-token" | tail -1)
+
 kubectl create secret generic gitea-runner-secret \
   --namespace gitea \
-  --from-literal=GITEA_RUNNER_REGISTRATION_TOKEN='<token>'
+  --from-literal=GITEA_RUNNER_REGISTRATION_TOKEN="$RUNNER_TOKEN"
 
 kubectl apply -f k8s/devops/gitea/runner-pvc.yaml
 kubectl apply -f k8s/devops/gitea/runner-deployment.yaml
@@ -601,7 +633,39 @@ kubectl apply -f k8s/devops/gitea/runner-deployment.yaml
 kubectl rollout status deployment/gitea-runner-deployment \
   -n gitea \
   --timeout=300s
+
+kubectl logs -n gitea deployment/gitea-runner-deployment -c runner --tail=5
 ```
+
+The log must contain `declare successfully`.
+
+### 18.4 Create the workflow secrets
+
+Repository Settings -> Actions -> Secrets. Gitea rejects secret names with
+the `GITEA_` prefix, hence the neutral names:
+
+- `REGISTRY` = `gitea.local`
+- `REGISTRY_USER` = the Gitea admin username
+- `REGISTRY_TOKEN` = a personal access token with the `write:package` scope
+  (Settings -> Applications -> Generate New Token)
+- `KUBECONFIG_B64` = output of the command below. It must use the in-cluster
+  API server address: docker-in-docker job networks shadow the
+  `172.18.0.0/16` kind subnet, so node IPs are not reachable from CI jobs:
+
+```bash
+kind get kubeconfig --internal --name group7-cluster \
+  | sed 's|https://group7-cluster-control-plane:6443|https://kubernetes.default.svc:443|' \
+  | base64 -w0
+```
+
+### 18.5 Verify the pipeline
+
+Push any commit to `main` (an empty commit works: `git commit --allow-empty
+-m "ci: trigger pipeline"` and push to the gitea remote). In the repository's
+Actions tab the `Build Push Deploy` run must finish with the `validate`,
+`build-and-push` and `deploy` jobs green, and the owner's Packages page must
+list the `desktop`, `user-sync`, `keycloak-debian13` and `postgres-debian13`
+container images.
 
 ## 19. Troubleshooting
 
